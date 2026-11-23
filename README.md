@@ -21,6 +21,22 @@ import reads whatever that checkout holds. Cloud sessions and GitHub
 Actions don't read `~/.claude`: one that needs the handbook clones it in
 its setup step.
 
+## The tools' wiring
+
+`~/.claude/settings.json` runs the tools for every session (the hooks add
+to whatever a project's own settings run):
+
+```json
+{
+  "statusLine": {"type": "command", "command": "~/repos/handbook/tools/statusline.sh", "refreshInterval": 60},
+  "hooks": {
+    "Notification": [{"hooks": [{"type": "command", "command": "~/repos/handbook/tools/tmux-mark.sh on"}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "~/repos/handbook/tools/tmux-mark.sh on"}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "~/repos/handbook/tools/tmux-mark.sh off"}]}]
+  }
+}
+```
+
 ## Files
 
 | File | What it holds |
@@ -32,6 +48,9 @@ its setup step.
 | [practice.md](practice.md) | the backlog, thresholds, static checks, testing from a clean environment, runtime upgrades, phases |
 | [working-with-me.md](working-with-me.md) | measuring and verifying, plans and decisions, explaining, output |
 | [ui.md](ui.md) | charts, sorting, notes, phone layouts |
+| [sessions.md](sessions.md) | parallel sessions: roles, names, briefs, the launcher, who is waiting, rights |
+| [templates/](templates/) | a session's brief and status file |
+| [tools/](tools/) | the status line, the waiting mark, `usage.sh` (wired in `~/.claude/settings.json`) |
 
 ## Changing it
 
