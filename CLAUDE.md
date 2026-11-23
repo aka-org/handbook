@@ -10,3 +10,4 @@ differ, the project's wins.
 @practice.md
 @working-with-me.md
 @ui.md
+@sessions.md
