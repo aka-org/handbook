@@ -1,3 +1,6 @@
+Role: <driver | ops | worker -- optional, read by the launcher; else by name>
+Model: <opus | sonnet | haiku -- optional; else the role's>
+
 You're session `<name>` (`claude -n <name>`; status `<notes>/status/<name>.md`, worktree `../<repo>-<name>`): <one line on what it delivers> in <repos>.
 
 Read first: the project's context page, its CLAUDE.md in full, the plan's

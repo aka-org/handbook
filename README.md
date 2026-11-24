@@ -50,7 +50,7 @@ to whatever a project's own settings run):
 | [ui.md](ui.md) | charts, sorting, notes, phone layouts |
 | [sessions.md](sessions.md) | parallel sessions: roles, names, briefs, the launcher, who is waiting, rights |
 | [templates/](templates/) | a session's brief and status file |
-| [tools/](tools/) | the status line, the waiting mark, `usage.sh` (wired in `~/.claude/settings.json`) |
+| [tools/](tools/) | the sessions' launcher `sessions.sh`; the status line, the waiting mark, `usage.sh` (wired in `~/.claude/settings.json`) |
 
 ## Changing it
 

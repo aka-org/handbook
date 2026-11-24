@@ -40,14 +40,26 @@ together and what only the owner can do, up front.
 
 ## The launcher
 
-One command opens every session in one tmux session, a window per brief:
-a session that has a conversation is resumed (`claude -r <id>`), a new
-one is started on its brief with an ID the launcher chooses
-(`claude --session-id <uuid> -n <name>`) and records, so the record is
-always right. Running it again re-attaches and reopens any closed window.
-A session already running outside tmux is never started a second time.
-It brings the handbook's checkout up to date first (only when clean and on
-`main`).
+[tools/sessions.sh](tools/sessions.sh) `<project dir>` opens a project's
+sessions in one tmux session named after the project (`pokechamps`), a
+window per brief in its `notes/`: a session that has a conversation is
+resumed (`claude -r <id>`), a new one is started on its brief with an ID
+the launcher chooses (`claude --session-id <uuid> -n <name>`) and records
+(`~/.local/state/<project>/sessions.tsv`), so the record is always right.
+Running it again re-attaches and reopens any closed window. A session
+already running outside tmux is never started a second time. It brings
+the handbook's checkout up to date first (only when clean and on `main`).
+
+- **Role and model** come from the brief: a `Role: driver|ops|worker`
+  line (else `driver` and `ops` by name, any other name a worker) picks
+  the project's `.claude/roles/<role>.json`, passed with `--settings`; a
+  `Model: opus|sonnet|haiku` line overrides the role's model (Opus for
+  the driver and workers, Sonnet for ops).
+- **Several projects**: one tmux session each; `Ctrl-b s` lists them and
+  switches. A project's own launcher is a one-line call of this one (its
+  docs name it).
+- **A second project** needs only its `notes/` with briefs (and, for
+  rights per role, its `.claude/roles/`); nothing in the launcher changes.
 
 ## Who is waiting
 
