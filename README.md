@@ -21,21 +21,23 @@ import reads whatever that checkout holds. Cloud sessions and GitHub
 Actions don't read `~/.claude`: one that needs the handbook clones it in
 its setup step.
 
-## The tools' wiring
+## The workstation's settings
 
-`~/.claude/settings.json` runs the tools for every session (the hooks add
-to whatever a project's own settings run):
+[claude/settings.json](claude/settings.json) is the part of
+`~/.claude/settings.json` every session shares: the status line, the
+hooks (the tmux mark on a waiting window; they add to whatever a project's
+own settings run), the plugins, and auto mode's description of the
+environment (`autoMode.environment`: the organisation, the projects, what
+is production and what is sensitive). The owner's own keys (model, theme,
+voice) live only in their file.
 
-```json
-{
-  "statusLine": {"type": "command", "command": "~/repos/handbook/tools/statusline.sh", "refreshInterval": 60},
-  "hooks": {
-    "Notification": [{"hooks": [{"type": "command", "command": "~/repos/handbook/tools/tmux-mark.sh on"}]}],
-    "Stop": [{"hooks": [{"type": "command", "command": "~/repos/handbook/tools/tmux-mark.sh on"}]}],
-    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "~/repos/handbook/tools/tmux-mark.sh off"}]}]
-  }
-}
-```
+    tools/claude-settings.sh            # the difference, per shared key (exits 1 when they differ)
+    tools/claude-settings.sh --apply    # sets the shared keys from here, after a backup
+
+A change to the shared settings is a pull request here; after it merges,
+the apply on the workstation. A key changed by hand (or by `/config`)
+shows up in the difference: take it into this repository, or apply over
+it.
 
 ## Files
 
@@ -51,7 +53,8 @@ to whatever a project's own settings run):
 | [sessions.md](sessions.md) | parallel sessions: roles, names, briefs, the launcher, who is waiting, rights |
 | [repos.md](repos.md) | the repositories in `~/repos`: what each is, its project, active or not (not imported: read when needed) |
 | [templates/](templates/) | a session's brief and status file |
-| [tools/](tools/) | the sessions' launcher `sessions.sh`; the status line, the waiting mark, `usage.sh` (wired in `~/.claude/settings.json`) |
+| [claude/settings.json](claude/settings.json) | the shared part of `~/.claude/settings.json` |
+| [tools/](tools/) | the sessions' launcher `sessions.sh`; the status line, the waiting mark, `usage.sh`; `claude-settings.sh` |
 
 ## Changing it
 

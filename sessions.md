@@ -65,10 +65,13 @@ the handbook's checkout up to date first (only when clean and on `main`).
 
 ## Who is waiting
 
-- **The window list**: a session waiting for its owner -- a permission
-  prompt, or a turn finished -- has its tmux window marked `!`
-  ([tools/tmux-mark.sh](tools/tmux-mark.sh), run by the `Notification`,
-  `Stop` and `UserPromptSubmit` hooks in `~/.claude/settings.json`).
+- **The window list**: a session that needs a choice in its own window --
+  a permission prompt, a question dialog, an MCP server asking for input --
+  has its tmux window marked `!`, drawn white on red by `~/.tmux.conf`
+  ([tools/tmux-mark.sh](tools/tmux-mark.sh), run by the `Notification`
+  hook; the `UserPromptSubmit` and `PostToolUse` hooks clear it, in
+  [claude/settings.json](claude/settings.json)). A finished turn or a
+  report doesn't mark a window: it reaches the owner through the driver.
 - **The status line** of every session: its name, the model, the context
   used, the subscription's 5-hour and weekly usage
   ([tools/statusline.sh](tools/statusline.sh)); `tools/usage.sh` lists

@@ -1,0 +1,80 @@
+{
+  "statusLine": {
+    "type": "command",
+    "command": "~/repos/handbook/tools/statusline.sh",
+    "refreshInterval": 60
+  },
+  "hooks": {
+    "Notification": [
+      {
+        "matcher": "permission_prompt|elicitation_dialog",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/repos/handbook/tools/tmux-mark.sh on"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/repos/handbook/tools/tmux-mark.sh off"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/repos/handbook/tools/tmux-mark.sh off"
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "cloudflare@cloudflare": false
+  },
+  "extraKnownMarketplaces": {
+    "cloudflare": {
+      "source": {
+        "source": "github",
+        "repo": "cloudflare/skills"
+      }
+    }
+  },
+  "autoMode": {
+    "environment": [
+      "### Org-wide",
+      "**Organization**: GitHub organisation `aka-org`, on the Free plan; one owner, who reviews and merges every pull request",
+      "**Cloud provider(s)**: Google Cloud (projects `pokechamps-prod-6f7bca80` for production, `pokechamps-build-5b726d02` for image builds); Cloudflare in front of vgcrival.com (DNS, TLS, cache)",
+      "**Repository visibility**: `aka-org/pokechamps` and `aka-org/handbook` private; `aka-org/gcp-infra` and `aka-org/terraform-google-*` public",
+      "**Internal sharing / snippet hosting**: None -- public paste and gist services are outside the trust boundary",
+      "**Secrets management**: Google Secret Manager in the production project, copied into the cluster by External Secrets; Cloudflare tokens as GitHub Actions secrets of gcp-infra; no secret in a repository or in Terraform state",
+      "**Default / protected branches**: `main` in every repository, changed only by the owner merging pull requests (rebase merge); public repositories have a `main` ruleset, private ones none on Free -- sessions never push `main`, tag, or merge",
+      "**CI/CD deploy targets**: a merged release tags vX.Y.Z; Cloud Build (build project) builds the images and deploys them with Helm to the GKE cluster `prod-eu` (europe-west1) after the owner approves; GitHub Actions run checks, and gcp-infra's Terraform applies after its environment reviewer approves",
+      "**Network posture**: production behind Cloudflare; the GKE control plane reached only through its DNS endpoint with IAM",
+      "**Host containment**: the owner's workstation (WSL 2, Debian 12) with the owner's own credentials; no sandbox -- several Claude sessions run in tmux, each in its own git worktree",
+      "**Source control**: the `aka-org` GitHub repositories over SSH (`~/.ssh/config` names the key); sessions push work branches and open pull requests with `~/repos/gcp-infra/tools/ghpr`",
+      "**Trusted internal domains**: vgcrival.com, cdn.vgcrival.com, github.com/aka-org",
+      "**Trusted cloud buckets**: `cdn.vgcrival.com` (the published data, public read; written only by the production jobs), the Terraform state buckets of the two projects (written only by Terraform)",
+      "**Key internal services**: the site vgcrival.com (api and web Deployments) and the sync, teams and reports CronJobs in namespace `pokechamps` of `prod-eu`; a local minikube cluster for development",
+      "**Internal package registry**: Artifact Registry in the build project (images only); libraries from PyPI and npm, pinned exactly",
+      "**Sensitive data locations & audiences**: Secret Manager values; `~/.config/aka-org/` (the GitHub App's key), `~/.ssh/`, `~/.config/gcloud/`, `~/.config/gh/`; the minikube `pokechamps-s3` Secret; any `.env` -- never printed, copied, committed or sent anywhere",
+      "**Data retention / declassification**: None configured",
+      "**Sensitive remote targets**: the kube context `prod-eu`, the project `pokechamps-prod-6f7bca80`, the bucket `cdn.vgcrival.com`, and anything named `prod` or `production` as a whole word or name segment -- read-only unless the owner says otherwise; an exec, a deploy or a write there is asked first",
+      "**Protected deployment namespaces / environments**: namespace `pokechamps` in `prod-eu`; the GitHub environments `prod` and `build` (gcp-infra's applies)",
+      "**Protected IaC scopes**: everything under gcp-infra's `pokechamps/` (applied only by CI after review, never from a session); IAM, RBAC, networking, quota and node-pool resources; pokechamps' `helm-chart/templates/rbac.yaml` and `secret.yaml`",
+      "### User-specific",
+      "**Primary use of Claude Code**: building and operating VGC Rival (vgcrival.com): the pokechamps repository (analytics engine, API, web, data jobs), its infrastructure (gcp-infra, the terraform-google-* modules) and the shared handbook",
+      "**Trusted repos**: /home/aka/repos/pokechamps, /home/aka/repos/gcp-infra, /home/aka/repos/handbook, /home/aka/repos/terraform-google-*, and their worktrees /home/aka/repos/<repo>-<name>",
+      "**Org-specific CLIs**: `~/repos/gcp-infra/tools/ghpr` (push a branch and open its pull request as the aka-org-automation App); pokechamps' `ops/*.sh` (a script that changes anything is a dry run unless given --apply)",
+      "Routine work happens under the /home/aka/repos/ prefix"
+    ]
+  }
+}
