@@ -86,7 +86,11 @@ the handbook's checkout up to date first (only when clean and on `main`).
 
 ## Rights per role
 
-Each role starts with a settings file (`claude --settings <file>`) whose
+Each role starts with a settings file (`claude --settings <file>`), built
+at every start by `tools/roles.py` from the handbook's `roles/<role>.json`
+and the project's `.claude/roles/project.json` (its code directories,
+repository glob and, from `ops/project.env`, its production context; a
+project without them gets the base rules), whose
 deny and ask rules take away what the role mustn't do: a worker edits,
 tests and commits in its worktree but doesn't push, open pull requests or
 write to production; `ops` opens pull requests and is asked before any

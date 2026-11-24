@@ -1,0 +1,51 @@
+{
+  "$comment": "A worker session (<phase>-<topic>, adhoc-<topic>), passed by ops/sessions.sh with --settings: edits, tests and commits in its worktree, reads production; no push, pull request, merge, tag or production write. Rules match the command's text: they prevent mistakes, not misuse (docs/development.md, 'Sessions').",
+  "permissions": {
+    "deny": [
+      "Bash(gcloud * add*)",
+      "Bash(gcloud * approve*)",
+      "Bash(gcloud * create*)",
+      "Bash(gcloud * delete*)",
+      "Bash(gcloud * deploy*)",
+      "Bash(gcloud * import*)",
+      "Bash(gcloud * remove*)",
+      "Bash(gcloud * resize*)",
+      "Bash(gcloud * run *)",
+      "Bash(gcloud * set-iam-policy*)",
+      "Bash(gcloud * update*)",
+      "Bash(gcloud builds approve*)",
+      "Bash(gcloud storage cp *)",
+      "Bash(gcloud storage mv *)",
+      "Bash(gcloud storage rm *)",
+      "Bash(gcloud storage rsync *)",
+      "Bash(gh * merge *)",
+      "Bash(gh pr create*)",
+      "Bash(gh pr merge*)",
+      "Bash(gh release*)",
+      "Bash(ghpr*)",
+      "Bash(git * push*)",
+      "Bash(git * tag*)",
+      "Bash(git push*)",
+      "Bash(git tag*)",
+      "Bash(gsutil cp *)",
+      "Bash(gsutil mv *)",
+      "Bash(gsutil rm *)",
+      "Bash(gsutil rsync *)",
+      "Bash(terraform *apply*)",
+      "Bash(terraform *destroy*)",
+      "Bash(tools/bootstrap*)"
+    ]
+  },
+  "expand": {
+    "deny": [
+      "Bash({wrapper}* --apply*)",
+      "Bash({wrapper}*ghpr*)",
+      "Bash({wrapper}*tools/bootstrap*)",
+      "Bash(kubectl *{ctx}*{verb} *)",
+      "Bash(kubectl {verb} *{ctx}*)",
+      "Bash(helm *{ctx}*)",
+      "Bash(skaffold *{ctx}*)",
+      "Bash({path}* --apply*)"
+    ]
+  }
+}

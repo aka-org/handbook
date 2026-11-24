@@ -1,0 +1,55 @@
+{
+  "$comment": "The ops session (releases, deploy watches, standing duties), passed by ops/sessions.sh with --settings: pushes its branches and opens pull requests with ghpr; asked before any production write or --apply; never merges, tags, approves a build or pushes main.",
+  "permissions": {
+    "deny": [
+      "Bash(gcloud builds approve*)",
+      "Bash(gh * merge *)",
+      "Bash(gh pr merge*)",
+      "Bash(gh release*)",
+      "Bash(git * push*main*)",
+      "Bash(git * tag*)",
+      "Bash(git push* -f*)",
+      "Bash(git push*--force *)",
+      "Bash(git push*main*)",
+      "Bash(git tag*)"
+    ],
+    "ask": [
+      "Bash(gcloud * add*)",
+      "Bash(gcloud * approve*)",
+      "Bash(gcloud * create*)",
+      "Bash(gcloud * delete*)",
+      "Bash(gcloud * deploy*)",
+      "Bash(gcloud * import*)",
+      "Bash(gcloud * remove*)",
+      "Bash(gcloud * resize*)",
+      "Bash(gcloud * run *)",
+      "Bash(gcloud * set-iam-policy*)",
+      "Bash(gcloud * update*)",
+      "Bash(gcloud storage cp *)",
+      "Bash(gcloud storage mv *)",
+      "Bash(gcloud storage rm *)",
+      "Bash(gcloud storage rsync *)",
+      "Bash(gsutil cp *)",
+      "Bash(gsutil mv *)",
+      "Bash(gsutil rm *)",
+      "Bash(gsutil rsync *)",
+      "Bash(terraform *apply*)",
+      "Bash(terraform *destroy*)",
+      "Bash(tools/bootstrap*)"
+    ],
+    "allow": [
+      "Bash(~/repos/gcp-infra/tools/ghpr *)"
+    ]
+  },
+  "expand": {
+    "ask": [
+      "Bash({wrapper}* --apply*)",
+      "Bash({wrapper}*tools/bootstrap*)",
+      "Bash(kubectl *{ctx}*{verb} *)",
+      "Bash(kubectl {verb} *{ctx}*)",
+      "Bash(helm *{ctx}*)",
+      "Bash(skaffold *{ctx}*)",
+      "Bash({path}* --apply*)"
+    ]
+  }
+}

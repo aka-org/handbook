@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Builds a session's settings file (permission rules) for one role.
+
+usage: roles.py ROLE [--project-fragment FILE] [--env FILE] [--compact]
+
+Writes the merged JSON to stdout, for `claude --settings`. It reads:
+
+  roles/<ROLE>.json   the handbook's base for the role: "$comment", literal
+                      rules under "permissions" (deny / ask / allow), and
+                      "expand", rule templates per list.
+  roles/common.json   {"lists": {name: [values]}}: values every project
+                      shares (the wrapper commands a rule must also catch,
+                      the kubectl verbs that write, edited file types).
+  FRAGMENT            the project's own part: {"lists": {...}, "permissions":
+                      {...}}. Its lists add to common's (same name,
+                      concatenated); its literal rules join the base's.
+  ENV                 a project env file (KEY=value lines); PROD_CONTEXT
+                      (space-separated kube contexts) becomes the list "ctx".
+
+A template is a rule string with {name} placeholders; it expands to one rule
+per combination of the values of the lists it names (all combinations when
+it names several). A template naming a list that is empty yields no rules,
+so a project without a fragment still gets every literal rule and every
+template that needs nothing from the project. The result is sorted without
+duplicates per list. Lists used by the templates: wrapper, verb, ext
+(common); path (code directories whose scripts run as `dir/x --apply`),
+ctx (production kube contexts), repo (the project's repository glob in
+absolute-path rules), edit_path (the project's directories a role may not
+edit); edit_path also has the files every project shares.
+"""
+import argparse, itertools, json, re, sys
+from pathlib import Path
+
+ROLES = Path(__file__).resolve().parent.parent / "roles"
+
+
+def load(path):
+    return json.loads(Path(path).read_text())
+
+
+def env_lists(path):
+    out = {}
+    for line in Path(path).read_text().splitlines():
+        m = re.fullmatch(r"\s*PROD_CONTEXT=(.*)", line)
+        if m:
+            out["ctx"] = m.group(1).strip().strip("\"'").split()
+    return out
+
+
+def build(role, fragment=None, env=None):
+    base = load(ROLES / f"{role}.json")
+    lists = {}
+    sources = [load(ROLES / "common.json").get("lists", {})]
+    frag = load(fragment) if fragment and Path(fragment).exists() else {}
+    sources.append(frag.get("lists", {}))
+    if env and Path(env).exists():
+        sources.append(env_lists(env))
+    for src in sources:
+        for name, values in src.items():
+            lists.setdefault(name, []).extend(values)
+    perms = {}
+    for k in {*base.get("permissions", {}), *frag.get("permissions", {}), *base.get("expand", {})}:
+        rules = list(base.get("permissions", {}).get(k, [])) + list(frag.get("permissions", {}).get(k, []))
+        for tpl in base.get("expand", {}).get(k, []):
+            names = sorted(set(re.findall(r"\{(\w+)\}", tpl)))
+            for combo in itertools.product(*(lists.get(n, []) for n in names)):
+                rules.append(tpl.format(**dict(zip(names, combo))))
+        perms[k] = sorted(set(rules))
+    return {"$comment": base["$comment"], "permissions": {k: perms[k] for k in sorted(perms) if perms[k]}}
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("role", choices=["worker", "ops", "driver"])
+    ap.add_argument("--project-fragment")
+    ap.add_argument("--env")
+    a = ap.parse_args()
+    json.dump(build(a.role, a.project_fragment, a.env), sys.stdout, indent=2)
+    print()
