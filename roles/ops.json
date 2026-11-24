@@ -38,7 +38,31 @@
       "Bash(tools/bootstrap*)"
     ],
     "allow": [
-      "Bash(~/repos/gcp-infra/tools/ghpr *)"
+      "Bash(~/repos/gcp-infra/tools/ghpr *)",
+      "Bash(kubectl get *)",
+      "Bash(kubectl logs *)",
+      "Bash(kubectl describe *)",
+      "Bash(kubectl port-forward *)",
+      "Bash(skaffold run *--kube-context minikube*)",
+      "Bash(skaffold run *--kube-context=minikube*)",
+      "Bash(skaffold --kube-context minikube run*)",
+      "Bash(skaffold --kube-context=minikube run*)",
+      "Bash(skaffold build *--kube-context minikube*)",
+      "Bash(skaffold build *--kube-context=minikube*)",
+      "Bash(skaffold --kube-context minikube build*)",
+      "Bash(skaffold --kube-context=minikube build*)",
+      "Bash(kubectl --context minikube patch cronjob*)",
+      "Bash(kubectl patch cronjob*--context minikube*)",
+      "Bash(kubectl --context=minikube patch cronjob*)",
+      "Bash(kubectl patch cronjob*--context=minikube*)",
+      "Bash(kubectl --context minikube exec*)",
+      "Bash(kubectl exec*--context minikube*)",
+      "Bash(kubectl --context=minikube exec*)",
+      "Bash(kubectl exec*--context=minikube*)",
+      "Bash(kubectl --context minikube create job --from=cronjob/*)",
+      "Bash(kubectl create job --from=cronjob/*--context minikube*)",
+      "Bash(kubectl --context=minikube create job --from=cronjob/*)",
+      "Bash(kubectl create job --from=cronjob/*--context=minikube*)"
     ]
   },
   "expand": {
