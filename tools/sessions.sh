@@ -1,5 +1,5 @@
 #!/bin/bash
-# tools/sessions.sh [--dry-run] [--detach] <project dir> [NAME...]
+# tools/sessions.sh [--dry-run] [--detach] [--fresh NAME] <project dir> [NAME...]
 #
 # Opens a project's Claude Code sessions in one tmux session named after
 # the project (the basename of its main checkout: ~/repos/pokechamps ->
@@ -48,6 +48,16 @@
 # --dry-run prints what it would do and changes nothing; --detach opens
 # the windows without attaching to them.
 #
+# --fresh NAME restarts a long-running session on a new conversation: it
+# starts `claude --session-id <new id>` on the brief (first prompt "Read
+# the brief and your status file, and continue") and records the new id in
+# place of the old one, so later runs resume the fresh conversation. It
+# works only when the session is not running (a live process with the
+# recorded id, or one running in this tmux session's window, is refused
+# with a message and nothing changes); a window that only holds the shell
+# of an ended session is replaced. The old transcript stays on disk.
+# NAME is the only session the run touches.
+#
 # Environment: SESSIONS_CMD, how the windows' notes tell you to start a
 # session (default: this script with the project dir); a project's own
 # wrapper sets it to its shorter command.
@@ -58,16 +68,19 @@
 # ~/.local/state/<project>/sessions.tsv (name, session id), the tmux
 # session, ~/repos/handbook (fast-forward only).
 set -u
-DRY=false; ATTACH=true; DIR=""; names=()
-for a in "$@"; do
+DRY=false; ATTACH=true; DIR=""; names=(); FRESH=""
+while [ $# -gt 0 ]; do
+  a=$1; shift
   case "$a" in
     --dry-run) DRY=true ;;
     --detach) ATTACH=false ;;
+    --fresh) [ $# -gt 0 ] || { echo "--fresh needs a session name" >&2; exit 2; }; FRESH=$1; shift ;;
     -*) echo "unknown option: $a" >&2; exit 2 ;;
     *) if [ -z "$DIR" ]; then DIR=$a; else names+=("$a"); fi ;;
   esac
 done
-[ -n "$DIR" ] || { echo "usage: $0 [--dry-run] [--detach] <project dir> [NAME...]" >&2; exit 2; }
+[ -n "$DIR" ] || { echo "usage: $0 [--dry-run] [--detach] [--fresh NAME] <project dir> [NAME...]" >&2; exit 2; }
+[ -z "$FRESH" ] || names=("$FRESH")
 MAIN=$(dirname "$(git -C "$DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")
 [ -d "$MAIN/notes" ] || { echo "no notes/ in the main checkout of $DIR ($MAIN)" >&2; exit 2; }
 PROJECT=$(basename "$MAIN")
@@ -187,7 +200,7 @@ for name in "${names[@]}"; do
   wid=""; ph=""
   read -r wid ph < <(tmux list-windows -t "$TMUX_SESSION" -F '#{window_id} #{window_name} #{@placeholder}' 2>/dev/null \
     | awk -v n="$name" '{ w = $2; sub(/^!/, "", w) } w == n { print $1, ($3 == "1" ? "note" : "session"); exit }')
-  if [ "$ph" = session ]; then
+  if [ "$ph" = session ] && [ "$name" != "$FRESH" ]; then
     say "$name: window open"
     continue
   fi
@@ -199,7 +212,18 @@ for name in "${names[@]}"; do
   claude_cmd="$claude_cmd --model '$model' -n '$name'"
   id=$(recorded "$name")
   [ -n "$id" ] || { id=$(adopt "$name"); [ -n "$id" ] && record "$name" "$id"; }
-  if [ -n "$id" ] && [ -e "$PROJECTS/$id.jsonl" ]; then
+  if [ "$name" = "$FRESH" ]; then
+    pid=""; [ -n "$id" ] && pid=$(live_pid "$id")
+    if [ -n "$pid" ]; then
+      say "$name: is running (pid $pid); not restarted. End it first, then run --fresh again."
+      exit 1
+    fi
+    id=$(python3 -c 'import uuid; print(uuid.uuid4())')
+    record "$name" "$id"
+    say "$name: starting fresh $id ($role, $model)"
+    note=0
+    cmd="$claude_cmd --session-id '$id' 'Read notes/next_agent_brief_$name.md and notes/status/$name.md, and continue.'; exec bash"
+  elif [ -n "$id" ] && [ -e "$PROJECTS/$id.jsonl" ]; then
     pid=$(live_pid "$id")
     if [ -n "$pid" ]; then
       say "$name: running elsewhere (pid $pid); its window waits"

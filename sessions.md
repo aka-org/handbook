@@ -50,6 +50,13 @@ Running it again re-attaches and reopens any closed window. A session
 already running outside tmux is never started a second time. It brings
 the handbook's checkout up to date first (only when clean and on `main`).
 
+- **A fresh start**: `tools/sessions.sh --fresh NAME <project dir>`
+  restarts a session on a new conversation (a new `--session-id`, first
+  prompt "read the brief and your status file, and continue") and records
+  the new ID in place of the old, so later runs resume the fresh one. It
+  works only when the session isn't running, and says so otherwise; the
+  old transcript stays on disk. Restart a standing role fresh when its
+  context passes about 50% or at a phase boundary.
 - **Role and model** come from the brief: a `Role: driver|ops|worker`
   line (else `driver` and `ops` by name, any other name a worker) picks
   the project's `.claude/roles/<role>.json`, passed with `--settings`; a
