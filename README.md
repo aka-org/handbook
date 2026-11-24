@@ -54,8 +54,10 @@ it.
 | [repos.md](repos.md) | the repositories in `~/repos`: what each is, its project, active or not (not imported: read when needed) |
 | [templates/](templates/) | a session's brief and status file |
 | [claude/settings.json](claude/settings.json) | the shared part of `~/.claude/settings.json` |
+| [workstation.md](workstation.md) | every file the setup needs outside the repositories (keys, tokens, logins, tmux, `cs`, timers): owner, mode, check, how to recreate; `tools/workstation-check.sh` reads its table |
+| [roles/](roles/) | the rights per role every project shares (`worker`, `ops`, `driver`) and the lists they expand with; a project adds its own targets in `.claude/roles/project.json`, merged by `tools/roles.py` |
 | [config.example.env](config.example.env) | the workstation settings (`~/.config/aka-org/config.env`: repository, handbook, push-tool, archive, render and state paths), read by `tools/config.sh`; every key has a default |
-| [tools/](tools/) | the sessions' launcher `sessions.sh`; the status line, the waiting mark, `usage.sh`; `claude-settings.sh` |
+| [tools/](tools/) | the sessions' launcher `sessions.sh`; the status line, the waiting mark, `usage.sh`; `claude-settings.sh`; `commit-check.py`, the commit check the handbook and gcp-infra run |
 
 ## Changing it
 

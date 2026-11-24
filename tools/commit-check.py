@@ -1,0 +1,195 @@
+"""The commit check for the handbook and gcp-infra: run by Claude Code
+before every Bash command a session runs (a PreToolUse hook in the
+repository's `.claude/settings.json`), it acts only on a `git commit` and
+blocks it -- exit 2, the reasons on stderr, which the session reads -- when
+the commit would break a rule a quick local check can see:
+
+- the subject is not `area: what changed` (or `Release X.Y.Z`), or is
+  longer than 72 characters (git.md, "Commits");
+- a staged shell script (`*.sh`, or a file whose first line is a bash/sh
+  shebang) fails `shellcheck` -- or `bash -n` when shellcheck isn't
+  installed, which the message then says;
+- a staged `*.json` file is not valid JSON (`jq empty`);
+- a staged `*.tf` / `*.tfvars` file is not formatted (`terraform fmt
+  -check`), when the repository has any.
+
+Staged content is what is checked (with `git commit -a`, the working tree's
+for tracked files). Any other command passes untouched, after one JSON
+parse. The checks run in the repository the commit runs in: the directory of
+`git -C DIR`, else of the command's last `cd DIR` before `git commit`, else
+the session's working directory. A tool that is missing and has no fallback
+(jq, terraform) is reported and blocks, since a skipped check would pass what
+it should catch.
+
+The subject is read from the command's first `-m` (first line, or the first
+line of a `"$(cat <<'EOF' ...)"` heredoc); a commit with `-F`, `--no-edit`,
+an editor or a shell variable has no subject in the command, and that one
+check is skipped.
+
+Input (stdin): the hook's JSON, `tool_name`, `tool_input.command`, `cwd`.
+Used as `python3 tools/commit-check.py` in the handbook and from the
+handbook's checkout (`${HANDBOOK_DIR:-$HOME/repos/handbook}`) in the others.
+"""
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+
+SUBJECT = re.compile(r"^(Release \d+\.\d+\.\d+|[a-z0-9][a-z0-9/_.-]*(, ?[a-z0-9][a-z0-9/_.-]*)*: \S.*)$")
+SUBJECT_MAX = 72
+GIT_COMMIT = re.compile(r"\bgit((?:\s+-C\s+\S+|\s+-c\s+\S+)*)\s+commit(?![-\w])")
+
+
+def repo_dir(command: str, cwd: str) -> str:
+    """The directory the commit runs in (see the module docstring)."""
+    m = GIT_COMMIT.search(command)
+    c_dirs = re.findall(r"-C\s+(\S+)", m.group(1)) if m else []
+    if c_dirs:
+        d = c_dirs[-1]
+    else:
+        before = command[:m.start()] if m else command
+        cds = re.findall(r"(?:^|[;&|(]\s*)cd\s+([^\s;&|)]+)", before)
+        d = cds[-1] if cds else cwd
+    d = os.path.expanduser(d.strip("'\""))
+    return d if os.path.isabs(d) else os.path.normpath(os.path.join(cwd, d))
+
+
+def subject(command: str) -> str | None:
+    """The commit subject the command gives, or None when it gives none."""
+    tail = command[GIT_COMMIT.search(command).end():]
+    lex = shlex.shlex(tail, posix=True, punctuation_chars=";&|")
+    lex.whitespace_split = True
+    try:
+        args = []
+        for tok in lex:
+            if tok in (";", "&&", "||", "|", "&"):
+                break
+            args.append(tok)
+    except ValueError:
+        return None
+    if any(a in ("-F", "--file", "--no-edit", "-C", "--reuse-message") or a.startswith("--file=") for a in args):
+        return None
+    message = None
+    for i, a in enumerate(args):
+        if (a in ("-m", "--message") or re.fullmatch(r"-[a-zA-Z]*m", a)) and i + 1 < len(args):
+            message = args[i + 1]
+        elif a.startswith("--message="):
+            message = a.split("=", 1)[1]
+        elif re.fullmatch(r"-[a-zA-Z]*m.+", a):
+            message = a.split("m", 1)[1]
+        if message is not None:
+            break
+    if message is None:
+        return None
+    heredoc = re.match(r"\$\(cat\s*<<-?\s*['\"]?\w+['\"]?\s*\n", message)
+    if heredoc:
+        message = message[heredoc.end():]
+    lines = [ln.strip() for ln in message.splitlines() if ln.strip()]
+    if lines and re.match(r"\$\{?\w", lines[0]):
+        return None     # a shell variable ("$msg"): its text isn't in the command
+    return lines[0] if lines else ""
+
+
+def git(repo: str, *args: str) -> str:
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True).stdout
+
+
+def staged_files(repo: str, command: str) -> list[str]:
+    """The paths the commit will hold: the index, plus tracked changes when
+    the commit stages them itself (`-a` / `--all`)."""
+    files = set(git(repo, "diff", "--cached", "--name-only", "--diff-filter=ACMRD").split())
+    tail = command[GIT_COMMIT.search(command).end():]
+    if re.search(r"(^|\s)(--all|-[a-zA-Z]*a[a-zA-Z]*)(\s|$)", tail):
+        files |= set(git(repo, "diff", "--name-only", "--diff-filter=ACMRD").split())
+    return sorted(files)
+
+
+def staged_text(repo: str, f: str, all_staged: bool) -> str:
+    if all_staged:
+        return open(os.path.join(repo, f)).read()
+    return git(repo, "show", f":{f}")
+
+
+def is_shell(repo: str, f: str, text: str) -> bool:
+    return f.endswith(".sh") or bool(re.match(r"#!\s*(/usr/bin/env\s+)?(/bin/)?(ba)?sh\b", text))
+
+
+def check_shell(repo: str, files: list[str], all_staged: bool) -> str | None:
+    problems = []
+    have = shutil.which("shellcheck")
+    for f in files:
+        if not os.path.exists(os.path.join(repo, f)) or f.endswith((".json", ".md", ".py")):
+            continue
+        text = staged_text(repo, f, all_staged)
+        if not is_shell(repo, f, text):
+            continue
+        cmd = ["shellcheck", "-x", "-"] if have else ["bash", "-n"]
+        out = subprocess.run(cmd, input=text, capture_output=True, text=True, cwd=repo)
+        if out.returncode:
+            problems.append(f"{f}: {(out.stdout + out.stderr).strip()}")
+    if problems:
+        return ("shellcheck:\n" if have else "bash -n (shellcheck is not installed):\n") + "\n".join(problems)
+    return None
+
+
+def check_json(repo: str, files: list[str], all_staged: bool) -> str | None:
+    js = [f for f in files if f.endswith(".json") and os.path.exists(os.path.join(repo, f))]
+    if not js:
+        return None
+    if not shutil.which("jq"):
+        return "jq is not installed; JSON files can't be checked"
+    bad = []
+    for f in js:
+        out = subprocess.run(["jq", "empty"], input=staged_text(repo, f, all_staged), capture_output=True, text=True)
+        if out.returncode:
+            bad.append(f"{f}: {out.stderr.strip()}")
+    return ("jq empty:\n" + "\n".join(bad)) if bad else None
+
+
+def check_terraform(repo: str, files: list[str]) -> str | None:
+    tf = [f for f in files if f.endswith((".tf", ".tfvars")) and os.path.exists(os.path.join(repo, f))]
+    if not tf:
+        return None
+    if not shutil.which("terraform"):
+        return "terraform is not installed; formatting can't be checked"
+    out = subprocess.run(["terraform", "fmt", "-check", "-diff", *tf], cwd=repo, capture_output=True, text=True)
+    if out.returncode:
+        return "terraform fmt -check (run terraform fmt on them):\n" + (out.stdout + out.stderr).strip()[:1500]
+    return None
+
+
+def main() -> int:
+    try:
+        event = json.load(sys.stdin)
+    except ValueError:
+        return 0
+    command = (event.get("tool_input") or {}).get("command") or ""
+    if event.get("tool_name") != "Bash" or not GIT_COMMIT.search(command):
+        return 0
+    repo = repo_dir(command, event.get("cwd") or os.getcwd())
+    if not git(repo, "rev-parse", "--git-dir").strip():
+        return 0
+    files = staged_files(repo, command)
+    all_staged = bool(re.search(r"(^|\s)(--all|-[a-zA-Z]*a[a-zA-Z]*)(\s|$)", command[GIT_COMMIT.search(command).end():]))
+    problems = []
+    subj = subject(command)
+    if subj is not None:
+        if not SUBJECT.match(subj):
+            problems.append(f"subject {subj!r} is not `area: what changed` (or `Release X.Y.Z`)")
+        elif len(subj) > SUBJECT_MAX:
+            problems.append(f"subject is {len(subj)} characters, {SUBJECT_MAX} at most")
+    for msg in (check_shell(repo, files, all_staged), check_json(repo, files, all_staged), check_terraform(repo, files)):
+        if msg:
+            problems.append(msg)
+    if problems:
+        print(f"Commit blocked by the handbook's commit check (in {repo}):\n- " + "\n- ".join(problems), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
