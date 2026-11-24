@@ -27,8 +27,9 @@
   with `(X.Y.Z)` at the end when it releases; its body is short lists under
   Summary, Changes, Checked and Deploy notes.
 - **Pushing and opening**: sessions push work branches and open pull
-  requests themselves with `~/repos/gcp-infra/tools/ghpr open DIR --title
-  ... --body-file ...` (git over SSH with the workstation's key); the owner
+  requests themselves with the push tool (`PUSH_TOOL` in the workstation
+  config, today `~/repos/gcp-infra/tools/ghpr`): `open DIR --title ...
+  --body-file ...` (git over SSH with the workstation's key); the owner
   reviews and merges. Merging, pushing a default branch and tags stay the
   owner's. Creating cloud resources, anything that costs money, and
   applying infrastructure still need asking first.
