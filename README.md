@@ -49,6 +49,7 @@ to whatever a project's own settings run):
 | [working-with-me.md](working-with-me.md) | measuring and verifying, plans and decisions, explaining, output |
 | [ui.md](ui.md) | charts, sorting, notes, phone layouts |
 | [sessions.md](sessions.md) | parallel sessions: roles, names, briefs, the launcher, who is waiting, rights |
+| [repos.md](repos.md) | the repositories in `~/repos`: what each is, its project, active or not (not imported: read when needed) |
 | [templates/](templates/) | a session's brief and status file |
 | [tools/](tools/) | the sessions' launcher `sessions.sh`; the status line, the waiting mark, `usage.sh` (wired in `~/.claude/settings.json`) |
 

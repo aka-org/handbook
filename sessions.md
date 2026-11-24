@@ -56,8 +56,10 @@ the handbook's checkout up to date first (only when clean and on `main`).
   `Model: opus|sonnet|haiku` line overrides the role's model (Opus for
   the driver and workers, Sonnet for ops).
 - **Several projects**: one tmux session each; `Ctrl-b s` lists them and
-  switches. A project's own launcher is a one-line call of this one (its
-  docs name it).
+  switches. On the workstation, `cs [project dir] [NAME...]` (a function
+  in `~/.bashrc`) runs the launcher on the given project or the current
+  directory's; a project may also keep a one-line call of it (its docs
+  name it). The repositories and their projects: [repos.md](repos.md).
 - **A second project** needs only its `notes/` with briefs (and, for
   rights per role, its `.claude/roles/`); nothing in the launcher changes.
 
