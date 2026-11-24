@@ -24,11 +24,12 @@ so a project without a fragment still gets every literal rule and every
 template that needs nothing from the project. The result is sorted without
 duplicates per list. Lists used by the templates: wrapper, verb, ext
 (common); path (code directories whose scripts run as `dir/x --apply`),
-ctx (production kube contexts), repo (the project's repository glob in
+ctx (production kube contexts), push_tool (PUSH_TOOL from the workstation
+config, the one command ops may run to push), repo (the project's repository glob in
 absolute-path rules), edit_path (the project's directories a role may not
 edit); edit_path also has the files every project shares.
 """
-import argparse, itertools, json, re, sys
+import argparse, itertools, json, os, re, sys
 from pathlib import Path
 
 ROLES = Path(__file__).resolve().parent.parent / "roles"
@@ -47,9 +48,19 @@ def env_lists(path):
     return out
 
 
+def config_value(key, default):
+    """A raw value (no expansion) from the workstation config, else the default."""
+    path = Path(os.environ.get("AKA_CONFIG") or Path.home() / ".config/aka-org/config.env")
+    if path.is_file():
+        for line in path.read_text().splitlines():
+            if line.startswith(key + "="):
+                return line.split("=", 1)[1].strip() or default
+    return default
+
+
 def build(role, fragment=None, env=None):
     base = load(ROLES / f"{role}.json")
-    lists = {}
+    lists = {"push_tool": [config_value("PUSH_TOOL", "~/repos/gcp-infra/tools/ghpr")]}
     sources = [load(ROLES / "common.json").get("lists", {})]
     frag = load(fragment) if fragment and Path(fragment).exists() else {}
     sources.append(frag.get("lists", {}))

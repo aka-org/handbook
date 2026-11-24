@@ -38,7 +38,6 @@
       "Bash(tools/bootstrap*)"
     ],
     "allow": [
-      "Bash(~/repos/gcp-infra/tools/ghpr *)",
       "Bash(kubectl get *)",
       "Bash(kubectl logs *)",
       "Bash(kubectl describe *)",
@@ -74,6 +73,9 @@
       "Bash(helm *{ctx}*)",
       "Bash(skaffold *{ctx}*)",
       "Bash({path}* --apply*)"
+    ],
+    "allow": [
+      "Bash({push_tool} *)"
     ]
   }
 }
