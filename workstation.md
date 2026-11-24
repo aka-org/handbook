@@ -1,0 +1,47 @@
+# The workstation
+
+Every file the setup needs outside the repositories, in one place: what it
+is, who owns its location, its mode, how to recreate it on a new machine.
+No value is written here or anywhere in a repository.
+
+- **Owner**: `us` -- the files in `~/.config/aka-org/` (directory 700, files
+  600) and the ones we write by hand; `tool` -- a location a tool owns
+  (`~/.ssh`, `~/.config/gcloud`, `~/.kube`, `~/.config/gh`, `~/.claude`),
+  listed here and never moved.
+- **Mode**: the most permissive mode accepted; `-` when none is required.
+- **Check**: what `tools/workstation-check.sh` verifies beyond the path
+  existing (the project doctors call it): `private` the mode only;
+  `ssh-github` the SSH config names the key for github.com; `shared`
+  `claude-settings.sh` reports no difference; `grep:TEXT` the file contains
+  TEXT; `contexts:A,B` those kube contexts exist; `timers:GLOB:N` at least N
+  matching user timers; and, with the network, `gh`, `gcloud` and
+  `cloudflare` (the token is accepted).
+
+The table is the machine-readable list: one row per file, columns in the
+order below, parsed between the markers.
+
+<!-- workstation:start -->
+| Path | What | Owner | Mode | Check | Recreated by |
+|---|---|---|---|---|---|
+| `~/.ssh/homelab` | the GitHub SSH key | tool | 600 | private | `ssh-keygen -t ed25519 -f ~/.ssh/homelab`; add the `.pub` on GitHub (Settings, SSH keys); remove the old key |
+| `~/.ssh/config` | names that key for `github.com` (`IdentityFile ~/.ssh/homelab`, `IdentitiesOnly yes`) | tool | 600 | ssh-github | write the `Host github.com` block |
+| `~/.config/aka-org/github-app.env` | `ghpr`'s App id, key path, reviewers | us | 600 | private | gcp-infra `docs/manual-setup.md`, "The automation App" |
+| `~/.config/aka-org/github-app.pem` | the GitHub App's private key | us | 600 | private | a new key on the App's settings page; revoke the old one |
+| `~/.config/aka-org/cloudflare-analytics.token` | read-only Cloudflare analytics token for the scheduled checks | us | 600 | cloudflare | a new user API token (Zone Analytics Read, Account Analytics Read); the file replaced; the old token deleted |
+| `~/.config/aka-org/config.env` | the workstation settings the handbook's tools read (`config.example.env`) | us | 600 | private | copy `config.example.env`, edit the paths |
+| `~/.config/gh/hosts.yml` | `gh`'s login | tool | 600 | gh | `gh auth login` (SSH protocol, scopes `repo`, `read:org`) |
+| `~/.config/gcloud/application_default_credentials.json` | Terraform from the workstation | tool | 600 | gcloud | `gcloud auth application-default login` |
+| `~/.kube/config` | the kube contexts `minikube` and the project's production one | tool | 600 | contexts:minikube | `minikube start`; the project's `gcloud container clusters get-credentials` line (its development doc) |
+| `~/.claude/settings.json` | the shared Claude Code settings (status line, hooks, auto mode) | tool | - | shared | `tools/claude-settings.sh --apply` |
+| `~/.claude/CLAUDE.md` | imports the handbook for every session | tool | - | grep:handbook/CLAUDE.md | one line: `@~/repos/handbook/CLAUDE.md` |
+| `~/.tmux.conf` | draws a waiting window white on red | us | - | grep:m:!* | the lines in the handbook's `sessions.md` ("Who is waiting") |
+| `~/.bashrc` | the `cs` function that runs the launcher | us | - | grep:cs() | `cs() { ...; }`, the line in the project's development doc |
+| `~/.config/systemd/user/pokechamps-check-*.timer` | the scheduled checks | us | - | timers:pokechamps-check-*:4 | the project's `ops/checks/install.sh --apply` |
+<!-- workstation:end -->
+
+## Gaps this list doesn't close
+- `gcloud`'s login has no file to check: the `gcloud` check asks it for a
+  token.
+- A project adds its own credentials (the production kube context, Secret
+  Manager values) to its own development doc; this page holds what every
+  project needs.
