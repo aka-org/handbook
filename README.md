@@ -54,6 +54,7 @@ it.
 | [repos.md](repos.md) | the repositories in `~/repos`: what each is, its project, active or not (not imported: read when needed) |
 | [templates/](templates/) | a session's brief and status file |
 | [claude/settings.json](claude/settings.json) | the shared part of `~/.claude/settings.json` |
+| [config.example.env](config.example.env) | the workstation settings (`~/.config/aka-org/config.env`: repository, handbook, push-tool, archive, render and state paths), read by `tools/config.sh`; every key has a default |
 | [tools/](tools/) | the sessions' launcher `sessions.sh`; the status line, the waiting mark, `usage.sh`; `claude-settings.sh` |
 
 ## Changing it

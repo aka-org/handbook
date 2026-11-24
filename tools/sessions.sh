@@ -64,8 +64,8 @@
 #
 # Reads: notes/next_agent_brief_*.md, notes/status/*.md (first lines),
 # ~/.claude/projects/<project>/*.jsonl (first messages only),
-# ~/.claude/sessions/*.json. Writes: the record
-# ~/.local/state/<project>/sessions.tsv (name, session id), the tmux
+# ~/.claude/sessions/*.json, the workstation settings (tools/config.sh).
+# Writes: the record <STATE_DIR>/<project>/sessions.tsv (name, session id), the tmux
 # session, ~/repos/handbook (fast-forward only).
 set -u
 DRY=false; ATTACH=true; DIR=""; names=(); FRESH=""
@@ -85,9 +85,10 @@ MAIN=$(dirname "$(git -C "$DIR" rev-parse --path-format=absolute --git-common-di
 [ -d "$MAIN/notes" ] || { echo "no notes/ in the main checkout of $DIR ($MAIN)" >&2; exit 2; }
 PROJECT=$(basename "$MAIN")
 TMUX_SESSION=$PROJECT
-STATE="$HOME/.local/state/$PROJECT/sessions.tsv"
+. "$(cd "$(dirname "$0")" && pwd)/config.sh"
+STATE="$STATE_DIR/$PROJECT/sessions.tsv"
 PROJECTS="$HOME/.claude/projects/$(echo "$MAIN" | sed 's#[/.]#-#g')"
-HANDBOOK="$HOME/repos/handbook"
+HANDBOOK=$HANDBOOK_DIR
 START=${SESSIONS_CMD:-"$(cd "$(dirname "$0")" && pwd)/$(basename "$0") $MAIN"}
 
 say() { echo "$*"; }
