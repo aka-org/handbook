@@ -3,7 +3,8 @@
 # Sets REPOS_DIR, HANDBOOK_DIR, GH_ORG, PUSH_TOOL, NOTES_ARCHIVE_DIR,
 # RENDER_DIR and STATE_DIR (config.example.env describes each). Values come
 # from ~/.config/aka-org/config.env (or $AKA_CONFIG) when it exists, else
-# from the defaults below, so nothing needs the file to exist. The file is
+# from the defaults below, so nothing needs the file to exist. A key already
+# set in the environment is left as it is. The file is
 # parsed as plain KEY=value lines, never executed; only the keys above are
 # taken, and a leading "~" or "$HOME" is expanded.
 # Reads: the config file. Writes: nothing.
@@ -22,6 +23,7 @@ _cfg_default() {
 
 _cfg_file=${AKA_CONFIG:-$HOME/.config/aka-org/config.env}
 for _k in REPOS_DIR HANDBOOK_DIR GH_ORG PUSH_TOOL NOTES_ARCHIVE_DIR RENDER_DIR STATE_DIR; do
+  [ -z "${!_k:-}" ] || continue   # a value already in the environment wins
   _v=""
   if [ -r "$_cfg_file" ]; then
     _v=$(grep -m1 "^$_k=" "$_cfg_file" | cut -d= -f2-)

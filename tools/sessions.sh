@@ -35,8 +35,10 @@
 #
 # Role: a "Role: driver|ops|worker" line in the brief, else by name --
 # `driver` -> driver, `ops` -> ops, any other name -> worker. The session
-# starts with the project's settings file for that role,
-# `.claude/roles/<role>.json` (`--settings`), when the project has one.
+# starts with that role's settings file (`--settings`): the handbook's
+# roles/<role>.json plus the project's `.claude/roles/project.json` and
+# `ops/project.env` (both optional; a project without them gets the base
+# rules), merged by tools/roles.py into <STATE_DIR>/<project>/roles/.
 #
 # Model: `--model` from a "Model: opus|sonnet|haiku" line in the brief,
 # else the role's -- Opus for the driver and workers (judgement work),
@@ -85,7 +87,8 @@ MAIN=$(dirname "$(git -C "$DIR" rev-parse --path-format=absolute --git-common-di
 [ -d "$MAIN/notes" ] || { echo "no notes/ in the main checkout of $DIR ($MAIN)" >&2; exit 2; }
 PROJECT=$(basename "$MAIN")
 TMUX_SESSION=$PROJECT
-. "$(cd "$(dirname "$0")" && pwd)/config.sh"
+HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/config.sh"
 STATE="$STATE_DIR/$PROJECT/sessions.tsv"
 PROJECTS="$HOME/.claude/projects/$(echo "$MAIN" | sed 's#[/.]#-#g')"
 HANDBOOK=$HANDBOOK_DIR
@@ -179,6 +182,24 @@ model_of() {
   case "$(role_of "$1")" in ops) echo sonnet ;; *) echo opus ;; esac
 }
 
+# The settings file for a role: the handbook's base rules (roles/<role>.json)
+# merged with the project's fragment (.claude/roles/project.json) and its
+# ops/project.env by tools/roles.py, written to <STATE_DIR>/<project>/roles/
+# on every start. Prints its path (nothing when the generator fails, and the
+# session then starts without role rules, said on stderr).
+role_settings() {
+  local out="$STATE_DIR/$PROJECT/roles/$1.json"
+  $DRY || mkdir -p "$(dirname "$out")"
+  local args=("$1" --project-fragment "$MAIN/.claude/roles/project.json" --env "$MAIN/ops/project.env")
+  if $DRY; then
+    python3 "$HERE/roles.py" "${args[@]}" >/dev/null 2>&1 && echo "$out"
+  elif python3 "$HERE/roles.py" "${args[@]}" > "$out.tmp" 2>/dev/null && mv "$out.tmp" "$out"; then
+    echo "$out"
+  else
+    rm -f "$out.tmp"; echo "$PROJECT: role rules for $1 not generated" >&2
+  fi
+}
+
 # --- the tmux session
 if ! tmux has-session -t "$TMUX_SESSION" 2>/dev/null; then
   run tmux new-session -d -s "$TMUX_SESSION" -n _ -c "$MAIN"
@@ -207,9 +228,9 @@ for name in "${names[@]}"; do
   fi
   note=1
   role=$(role_of "$name"); model=$(model_of "$name")
-  settings="$MAIN/.claude/roles/$role.json"
+  settings=$(role_settings "$role")
   claude_cmd="claude"
-  [ -e "$settings" ] && claude_cmd="$claude_cmd --settings '$settings'"
+  [ -n "$settings" ] && claude_cmd="$claude_cmd --settings '$settings'"
   claude_cmd="$claude_cmd --model '$model' -n '$name'"
   id=$(recorded "$name")
   [ -n "$id" ] || { id=$(adopt "$name"); [ -n "$id" ] && record "$name" "$id"; }
