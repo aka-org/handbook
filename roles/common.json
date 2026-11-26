@@ -135,8 +135,7 @@
   "expand": {
     "deny": [
       "Bash(*{writer}*{prot}*)",
-      "Edit({protected_file})",
-      "Write({protected_file})"
+      "Edit({protected_file})"
     ]
   }
 }

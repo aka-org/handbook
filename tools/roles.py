@@ -30,7 +30,9 @@ ctx (production kube contexts), home (the user's home directory), git
 (the forms of the git command a rule must cover: `git`, `git -C DIR`,
 `git -c KEY=VAL`), prot / writer / protected_file (the owner's own settings
 files no role may write, and the shell verbs that write), push_tool (PUSH_TOOL from the workstation
-config, the one command ops may run to push), repo (the project's repository glob in
+config, the one command ops may run to push), launcher (the handbook's
+tools/sessions.sh, under HANDBOOK_DIR from the workstation config, as `~/...`
+and as the absolute path: the driver may run it to start, stop and list sessions), repo (the project's repository glob in
 absolute-path rules), edit_path (the project's directories a role may not
 edit); edit_path also has the files every project shares.
 """
@@ -72,7 +74,10 @@ def build(role, fragment=None, env=None):
             base.setdefault(part, {}).setdefault(k, [])
             base[part][k] = list(base[part][k]) + list(rules)
     home = str(Path.home())
-    lists = {"push_tool": [config_value("PUSH_TOOL", "~/repos/gcp-infra/tools/ghpr")], "home": [home]}
+    hb = config_value("HANDBOOK_DIR", "~/repos/handbook")
+    launcher = {hb + "/tools/sessions.sh", hb.replace("~", home, 1).replace("$HOME", home, 1) + "/tools/sessions.sh"}
+    lists = {"push_tool": [config_value("PUSH_TOOL", "~/repos/gcp-infra/tools/ghpr")], "home": [home],
+             "launcher": sorted(launcher)}
     sources = [common.get("lists", {})]
     frag = load(fragment) if fragment and Path(fragment).exists() else {}
     sources.append(frag.get("lists", {}))
