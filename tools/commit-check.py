@@ -11,7 +11,12 @@ the commit would break a rule a quick local check can see:
   installed, which the message then says;
 - a staged `*.json` file is not valid JSON (`jq empty`);
 - a staged `*.tf` / `*.tfvars` file is not formatted (`terraform fmt
-  -check`), when the repository has any.
+  -check`), when the repository has any;
+- a staged file under `roles/`, or `tools/roles.py` / `tools/role-tests.py`,
+  changes the rights the sessions get, and `tools/role-tests.py` (the
+  expected allow / ask / deny of each case, against the generated role
+  files) reports a case that differs. Only in a repository that has the
+  script (the handbook).
 
 Staged content is what is checked (with `git commit -a`, the working tree's
 for tracked files). Any other command passes untouched, after one JSON
@@ -37,7 +42,6 @@ import shlex
 import shutil
 import subprocess
 import sys
-import tempfile
 
 SUBJECT = re.compile(r"^(Release \d+\.\d+\.\d+|[a-z0-9][a-z0-9/_.-]*(, ?[a-z0-9][a-z0-9/_.-]*)*: \S.*)$")
 SUBJECT_MAX = 72
@@ -162,6 +166,20 @@ def check_terraform(repo: str, files: list[str]) -> str | None:
     return None
 
 
+ROLE_FILES = re.compile(r"^(roles/.*|tools/roles\.py|tools/role-tests\.py)$")
+
+
+def check_roles(repo: str, files: list[str]) -> str | None:
+    script = os.path.join(repo, "tools/role-tests.py")
+    if not os.path.exists(script) or not any(ROLE_FILES.match(f) for f in files):
+        return None
+    # The staged files are the working tree's here: the test reads the tree.
+    out = subprocess.run([sys.executable, script], capture_output=True, text=True, cwd=repo)
+    if out.returncode:
+        return "tools/role-tests.py:\n" + (out.stdout + out.stderr).strip()[:2500]
+    return None
+
+
 def main() -> int:
     try:
         event = json.load(sys.stdin)
@@ -182,7 +200,7 @@ def main() -> int:
             problems.append(f"subject {subj!r} is not `area: what changed` (or `Release X.Y.Z`)")
         elif len(subj) > SUBJECT_MAX:
             problems.append(f"subject is {len(subj)} characters, {SUBJECT_MAX} at most")
-    for msg in (check_shell(repo, files, all_staged), check_json(repo, files, all_staged), check_terraform(repo, files)):
+    for msg in (check_shell(repo, files, all_staged), check_json(repo, files, all_staged), check_terraform(repo, files), check_roles(repo, files)):
         if msg:
             problems.append(msg)
     if problems:

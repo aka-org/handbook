@@ -1,0 +1,7 @@
+{
+  "lists": {
+    "path": ["ops/", "tools/"],
+    "repo": ["~/repos/demo*"],
+    "edit_path": ["src/**", "ops/**"]
+  }
+}
