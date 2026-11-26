@@ -26,12 +26,13 @@
 - **A pull request's title** says what it delivers, 70 characters at most,
   with `(X.Y.Z)` at the end when it releases; its body is short lists under
   Summary, Changes, Checked and Deploy notes.
-- **Pushing and opening**: sessions push work branches and open pull
-  requests themselves with the push tool (`PUSH_TOOL` in the workstation
-  config, today `~/repos/gcp-infra/tools/ghpr`): `open DIR --title ...
-  --body-file ...` (git over SSH with the workstation's key); the owner
-  reviews and merges. Merging, pushing a default branch and tags stay the
-  owner's. Creating cloud resources, anything that costs money, and
+- **Pushing and opening**: every session -- a worker too -- pushes its own
+  work branch (`git push`) and opens its pull request with the push tool
+  (`PUSH_TOOL` in the workstation config, today
+  `~/repos/gcp-infra/tools/ghpr`): `open DIR --title ... --body-file ...`
+  (git over SSH with the workstation's key); the owner reviews and merges.
+  Merging, pushing a default branch and tags stay the owner's, and no
+  role's rules allow them. Creating cloud resources, anything that costs money, and
   applying infrastructure still need asking first.
 - **Force-pushing** only as `--force-with-lease`, only to the session's own
   pull request branch before it is merged -- to fold a review fix into the
