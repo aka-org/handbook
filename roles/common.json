@@ -90,6 +90,53 @@
       "CLAUDE.md",
       "README.md",
       "docs/**"
+    ],
+    "git": [
+      "git",
+      "git -C *",
+      "git -c *"
+    ],
+    "prot": [
+      "~/.claude/settings.json",
+      "HOME*/.claude/settings.json",
+      "{home}/.claude/settings.json",
+      "~/.config/aka-org",
+      "HOME*/.config/aka-org",
+      "{home}/.config/aka-org"
+    ],
+    "writer": [
+      ">",
+      "tee ",
+      "sed -i",
+      "perl -i",
+      "cp ",
+      "mv ",
+      "rm ",
+      "ln ",
+      "truncate ",
+      "chmod ",
+      "chown ",
+      "install ",
+      "dd ",
+      "touch ",
+      "rsync ",
+      "shred "
+    ],
+    "protected_file": [
+      "~/.claude/settings.json",
+      "/{home}/.claude/settings.json",
+      "~/.config/aka-org/**",
+      "/{home}/.config/aka-org/**"
+    ]
+  },
+  "permissions": {
+    "deny": []
+  },
+  "expand": {
+    "deny": [
+      "Bash(*{writer}*{prot}*)",
+      "Edit({protected_file})",
+      "Write({protected_file})"
     ]
   }
 }

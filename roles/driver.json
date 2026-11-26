@@ -23,12 +23,6 @@
       "Bash(gh pr merge*)",
       "Bash(gh release*)",
       "Bash(ghpr*)",
-      "Bash(git * commit*)",
-      "Bash(git * push*)",
-      "Bash(git * tag*)",
-      "Bash(git commit*)",
-      "Bash(git push*)",
-      "Bash(git tag*)",
       "Bash(gsutil cp *)",
       "Bash(gsutil mv *)",
       "Bash(gsutil rm *)",
@@ -55,7 +49,10 @@
       "Edit({repo}/*.{ext})",
       "Edit(**/{edit_path})",
       "Edit({repo}/{edit_path})",
-      "Bash({path}* --apply*)"
+      "Bash({path}* --apply*)",
+      "Bash({git} commit*)",
+      "Bash({git} push*)",
+      "Bash({git} tag*)"
     ]
   }
 }

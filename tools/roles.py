@@ -8,9 +8,11 @@ Writes the merged JSON to stdout, for `claude --settings`. It reads:
   roles/<ROLE>.json   the handbook's base for the role: "$comment", literal
                       rules under "permissions" (deny / ask / allow), and
                       "expand", rule templates per list.
-  roles/common.json   {"lists": {name: [values]}}: values every project
-                      shares (the wrapper commands a rule must also catch,
-                      the kubectl verbs that write, edited file types).
+  roles/common.json   {"lists": {name: [values]}, "permissions": {...},
+                      "expand": {...}}: values every project shares (the
+                      wrapper commands a rule must also catch, the kubectl
+                      verbs that write, edited file types); its rules join
+                      every role's.
   FRAGMENT            the project's own part: {"lists": {...}, "permissions":
                       {...}}. Its lists add to common's (same name,
                       concatenated); its literal rules join the base's.
@@ -24,7 +26,10 @@ so a project without a fragment still gets every literal rule and every
 template that needs nothing from the project. The result is sorted without
 duplicates per list. Lists used by the templates: wrapper, verb, ext
 (common); path (code directories whose scripts run as `dir/x --apply`),
-ctx (production kube contexts), push_tool (PUSH_TOOL from the workstation
+ctx (production kube contexts), home (the user's home directory), git
+(the forms of the git command a rule must cover: `git`, `git -C DIR`,
+`git -c KEY=VAL`), prot / writer / protected_file (the owner's own settings
+files no role may write, and the shell verbs that write), push_tool (PUSH_TOOL from the workstation
 config, the one command ops may run to push), repo (the project's repository glob in
 absolute-path rules), edit_path (the project's directories a role may not
 edit); edit_path also has the files every project shares.
@@ -60,8 +65,15 @@ def config_value(key, default):
 
 def build(role, fragment=None, env=None):
     base = load(ROLES / f"{role}.json")
-    lists = {"push_tool": [config_value("PUSH_TOOL", "~/repos/gcp-infra/tools/ghpr")]}
-    sources = [load(ROLES / "common.json").get("lists", {})]
+    common = load(ROLES / "common.json")
+    # roles/common.json's own "permissions" and "expand" apply to every role.
+    for part in ("permissions", "expand"):
+        for k, rules in common.get(part, {}).items():
+            base.setdefault(part, {}).setdefault(k, [])
+            base[part][k] = list(base[part][k]) + list(rules)
+    home = str(Path.home())
+    lists = {"push_tool": [config_value("PUSH_TOOL", "~/repos/gcp-infra/tools/ghpr")], "home": [home]}
+    sources = [common.get("lists", {})]
     frag = load(fragment) if fragment and Path(fragment).exists() else {}
     sources.append(frag.get("lists", {}))
     if env and Path(env).exists():
@@ -75,7 +87,9 @@ def build(role, fragment=None, env=None):
         for tpl in base.get("expand", {}).get(k, []):
             names = sorted(set(re.findall(r"\{(\w+)\}", tpl)))
             for combo in itertools.product(*(lists.get(n, []) for n in names)):
-                rules.append(tpl.format(**dict(zip(names, combo))))
+                rule = tpl.format(**dict(zip(names, combo)))
+                # a list value may itself name {home}
+                rules.append(rule.replace("{home}", home))
         perms[k] = sorted(set(rules))
     return {"$comment": base["$comment"], "permissions": {k: perms[k] for k in sorted(perms) if perms[k]}}
 
