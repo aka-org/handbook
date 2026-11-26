@@ -1,17 +1,11 @@
 {
-  "$comment": "The ops session (releases, deploy watches, standing duties), passed by ops/sessions.sh with --settings: pushes its branches and opens pull requests with ghpr; asked before any production write or --apply; never merges, tags, approves a build or pushes main.",
+  "$comment": "The ops session (releases, deploy watches, standing duties; started on demand), passed by tools/sessions.sh with --settings: a worker that may also ask for production writes and --apply; pushes its branches and opens pull requests; never merges, tags, approves a build or pushes main.",
   "permissions": {
     "deny": [
       "Bash(gcloud builds approve*)",
       "Bash(gh * merge *)",
       "Bash(gh pr merge*)",
-      "Bash(gh release*)",
-      "Bash(git * push*main*)",
-      "Bash(git * tag*)",
-      "Bash(git push* -f*)",
-      "Bash(git push*--force *)",
-      "Bash(git push*main*)",
-      "Bash(git tag*)"
+      "Bash(gh release*)"
     ],
     "ask": [
       "Bash(gcloud * add*)",
@@ -76,6 +70,21 @@
     ],
     "allow": [
       "Bash({push_tool} *)"
+    ],
+    "deny": [
+      "Bash({git} push*main*)",
+      "Bash({git} push*master*)",
+      "Bash({git} push* -f*)",
+      "Bash({git} push*--force)",
+      "Bash({git} push*--force *)",
+      "Bash({git} push*--tags*)",
+      "Bash({git} push*--mirror*)",
+      "Bash({git} push*--all*)",
+      "Bash({git} push*--delete*)",
+      "Bash({git} push* -d *)",
+      "Bash({git} push* +*)",
+      "Bash({git} tag *)",
+      "Bash(git tag)"
     ]
   }
 }
