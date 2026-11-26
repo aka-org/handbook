@@ -62,7 +62,7 @@ it.
 | [workstation.md](workstation.md) | every file the setup needs outside the repositories (keys, tokens, logins, tmux, `cs`, timers): owner, mode, check, how to recreate; `tools/workstation-check.sh` reads its table |
 | [roles/](roles/) | the rights per role every project shares (`worker`, `ops`, `driver`) and the lists they expand with; a project adds its own targets in `.claude/roles/project.json`, merged by `tools/roles.py` |
 | [config.example.env](config.example.env) | the workstation settings (`~/.config/aka-org/config.env`: repository, handbook, push-tool, archive and state paths), read by `tools/config.sh`; every key has a default |
-| [tools/](tools/) | the sessions' launcher `sessions.sh`; the status line, the waiting mark, `usage.sh`, `waiting.py` (what waits on the owner, from the status files), `role-tests.py` (the role rules' cases), `automode.py`; `claude-settings.sh`; `store-server.sh` and `store-move.sh` (the reading store, `workstation.md`), `commit-check.py` and its `commit-check-tests.py`, the commit check every repository's commits run through (a user-level hook) |
+| [tools/](tools/) | the sessions' launcher `sessions.sh`; the status line, the waiting mark, `usage.sh`, `waiting.py` (what waits on the owner, from the status files), `role-tests.py` (the role rules' cases), `automode.py`; `claude-settings.sh`; `usage-sessions.py` (`usage.sh --tokens`: tokens per session from the transcripts), `store-server.sh` and `store-move.sh` (the reading store, `workstation.md`), `commit-check.py` and its `commit-check-tests.py`, the commit check every repository's commits run through (a user-level hook) |
 
 ## Changing it
 

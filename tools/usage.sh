@@ -12,6 +12,13 @@
 # The plan's figures are the same for every session of the account; the
 # newest file's are shown. A session whose file is over a day old is
 # left out. Read-only. Needs jq.
+#
+# tools/usage.sh --tokens [args]  prints instead each session's tokens
+# (fresh input, cache-write, cache-read, output, turns) from the session
+# transcripts, for named sessions or a time range: the arguments are
+# tools/usage-sessions.py's (`--tokens adhoc-checks`, `--tokens --since
+# 2026-11-26T21:00 --until 2026-11-27T00:00`, `--project DIR`).
+if [ "${1:-}" = --tokens ]; then shift; exec python3 "$(dirname "$0")/usage-sessions.py" "$@"; fi
 dir=${CLAUDE_USAGE_DIR:-$HOME/.local/state/claude-usage}
 now=$(date +%s)
 ago() { local s=$(( now - $1 )); if [ $s -lt 60 ]; then echo now; elif [ $s -lt 3600 ]; then echo "$((s/60)) min ago"; else echo "$((s/3600)) h ago"; fi; }
