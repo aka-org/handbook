@@ -1,7 +1,12 @@
 #!/bin/bash
-# tools/workstation-check.sh [--offline]
+# tools/workstation-check.sh [--offline] [PROJECT_DIR...]
 #
-# Checks every row of the table in ../workstation.md (between its markers):
+# Checks every row of the table in ../workstation.md (between its markers)
+# and of each PROJECT_DIR's `ops/workstation.json` (a project's own rows: a
+# token or a timer only that project needs; a JSON array of objects with
+# the table's columns as keys `path`, `what`, `owner`, `mode`, `check`,
+# `recreated_by`, read the way the table's are; a project without the file
+# adds none):
 # the path exists (a glob must match), its mode is no more permissive than
 # the row's, and the row's check passes. Prints one line per row, `ok`,
 # `warn` (a tool's own file missing, or a network check unreachable) or
@@ -9,14 +14,14 @@
 # how to recreate it; exits 1 when any line FAILs. --offline skips the
 # checks that need the network (gh, gcloud, cloudflare).
 #
-# Reads: the table, the listed paths (modes only; never a file's content
+# Reads: the table, the projects' `ops/workstation.json`, the listed paths (modes only; never a file's content
 # except the grep checks' target and, for `cloudflare`, the token sent to
 # Cloudflare's token-verify endpoint), ssh's resolved configuration for
 # github.com, systemd's user timers. Writes: nothing.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 PAGE="$HERE/../workstation.md"
-OFFLINE=false; [ "${1:-}" = "--offline" ] && OFFLINE=true
+OFFLINE=false; [ "${1:-}" = "--offline" ] && { OFFLINE=true; shift; }
 FAILED=0
 export PATH="$HOME/.local/bin:$HOME/google-cloud-sdk/bin:$PATH"
 
@@ -28,6 +33,13 @@ unbt() { local s; s=$(trim "$1"); s=${s#\`}; echo "${s%\`}"; }
 
 rows=$(awk '/<!-- workstation:start -->/{f=1;next} /<!-- workstation:end -->/{f=0} f && /^\| `/' "$PAGE")
 [ -n "$rows" ] || { echo "no rows in $PAGE" >&2; exit 2; }
+for project in "$@"; do
+  list="$project/ops/workstation.json"
+  [ -f "$list" ] || continue
+  extra=$(jq -r '.[] | "| `\(.path)` | \(.what) | \(.owner) | \(.mode) | `\(.check)` | \(.recreated_by) |"' "$list") \
+    || { echo "$list is not a JSON array of rows" >&2; exit 2; }
+  rows+=$'\n'"$extra"
+done
 
 while IFS='|' read -r _ path what owner mode check how _; do
   path=$(unbt "$path"); owner=$(trim "$owner"); mode=$(trim "$mode"); check=$(unbt "$check"); how=$(trim "$how")

@@ -17,8 +17,12 @@ No value is written here or anywhere in a repository.
   matching user timers; and, with the network, `gh`, `gcloud` and
   `cloudflare` (the token is accepted).
 
-The table is the machine-readable list: one row per file, columns in the
-order below, parsed between the markers.
+The table is the machine-readable list of what every project needs: one row
+per file, columns in the order below, parsed between the markers. A file
+only one project needs (its token, its timers) is a row of that project's
+`ops/workstation.json` instead, a JSON array of objects with keys `path`,
+`what`, `owner`, `mode`, `check`, `recreated_by` (the column names), which
+`tools/workstation-check.sh` reads for each project directory it is given.
 
 <!-- workstation:start -->
 | Path | What | Owner | Mode | Check | Recreated by |
@@ -27,7 +31,6 @@ order below, parsed between the markers.
 | `~/.ssh/config` | names that key for `github.com` (`IdentityFile ~/.ssh/homelab`, `IdentitiesOnly yes`) | tool | 600 | ssh-github | write the `Host github.com` block |
 | `~/.config/aka-org/github-app.env` | `ghpr`'s App id, key path, reviewers | us | 600 | private | gcp-infra `docs/manual-setup.md`, "The automation App" |
 | `~/.config/aka-org/github-app.pem` | the GitHub App's private key | us | 600 | private | a new key on the App's settings page; revoke the old one |
-| `~/.config/aka-org/cloudflare-analytics.token` | read-only Cloudflare analytics token for the scheduled checks | us | 600 | cloudflare | a new user API token (Zone Analytics Read, Account Analytics Read); the file replaced; the old token deleted |
 | `~/.config/aka-org/config.env` | the workstation settings the handbook's tools read (`config.example.env`) | us | 600 | private | copy `config.example.env`, edit the paths |
 | `~/.config/gh/hosts.yml` | `gh`'s login | tool | 600 | gh | `gh auth login` (SSH protocol, scopes `repo`, `read:org`) |
 | `~/.config/gcloud/application_default_credentials.json` | Terraform from the workstation | tool | 600 | gcloud | `gcloud auth application-default login` |
@@ -37,7 +40,6 @@ order below, parsed between the markers.
 | `~/.tmux.conf` | draws a waiting window white on red | us | - | grep:m:!* | the lines in the handbook's `sessions-driver.md` ("Who is waiting") |
 | `~/.bashrc` | the `cs` function that runs the launcher | us | - | grep:cs() | the line below (the project's development doc points here) |
 | `~/.local/bin/gitleaks` | the secret scanner the commit checks run on staged changes (pinned release 8.30.1, its checksum verified against the release's checksums file) | tool | - | present | download `gitleaks_8.30.1_linux_x64.tar.gz` and `gitleaks_8.30.1_checksums.txt` from the gitleaks GitHub release `v8.30.1`; `sha256sum -c --ignore-missing` the checksums file; `install -m 755 gitleaks ~/.local/bin/` |
-| `~/.config/systemd/user/pokechamps-check-*.timer` | the scheduled checks | us | - | timers:pokechamps-check-*:4 | the project's `ops/checks/install.sh --apply` |
 <!-- workstation:end -->
 
 ## The `cs` function
