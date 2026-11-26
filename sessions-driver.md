@@ -35,7 +35,10 @@ window per brief in its `notes/`: a session that has a conversation is
 resumed (`claude -r <id>`), a new one is started on its brief with an ID
 the launcher chooses (`claude --session-id <uuid> -n <name>`) and records
 (`~/.local/state/<project>/sessions.tsv`), so the record is always right.
-Running it again re-attaches and reopens any closed window. A session
+A new tmux session also opens a window named `store`, which serves the
+owner's reading store on loopback (`tools/store-server.sh`; never a claude
+session, not counted by the cap). Running it again re-attaches and
+reopens any closed window. A session
 already running outside tmux is never started a second time. It brings
 the handbook's checkout up to date first (only when clean and on `main`).
 
