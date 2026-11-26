@@ -18,8 +18,9 @@ the method.
   - `driver` -- coordination, the only standing session, started fresh for
     each phase from a role brief: reads the other sessions' status,
     collects what waits on the owner, writes the decision material and
-    the next briefs, runs research as background agents. Never
-    implements, and writes only the notes: a decision that changes the
+    the next briefs, runs research as background agents, and starts and
+    stops the other sessions itself (below). Never implements, and
+    writes only the notes: a decision that changes the
     backlog, the plan or the docs is made into a docs pull request by a
     worker (or by `ops`).
   - Every role: never merges, pushes `main`, tags, force-pushes without
@@ -33,6 +34,17 @@ the method.
   window and never resumes it. Its brief and status file stay with the
   notes until the phase close archives them; follow-up work is a new
   session with a new name.
+- **Retired or stopped**: a temporary session (`adhoc-*`, a phase unit)
+  is *closed* when its brief's "Done when" is met -- the status file's
+  first line ends in `-- closed`, and it is never resumed. An on-demand
+  role session (`ops`) is *stopped*, never closed: it has no "Done when",
+  the driver starts it again each time it is needed, and its status file
+  stays open. A stopped session keeps its record and transcript.
+- **Resume or start fresh**: the driver resumes a stopped session when its
+  context is under about 50% and its unit continues; otherwise it starts
+  it fresh (`--fresh`) from its brief and status file. An `ops` session
+  is started fresh from its brief each time by default; a standing role
+  (the driver) is restarted fresh at about 50% or at a phase boundary.
 - **One name everywhere**: the brief `next_agent_brief_<name>.md`, the
   status file `status/<name>.md` (both in the project's notes directory),
   the worktree `../<repo>-<name>`, the tmux window, and the session itself
@@ -50,6 +62,28 @@ A time written for the owner (a status file's "Updated", a report, a
 message) is Athens time with its zone label, read from `date '+%F %R %Z'`
 and never typed from memory.
 
+## The driver's round
+
+The driver starts and stops the sessions by need; the owner starts
+nothing but the driver. A round:
+
+1. Read every status file through `tools/waiting.py <project dir>` (the
+   owner's questions, session ages, closed sessions whose worktree
+   remains) and `sessions.sh --list <project dir>` (who runs).
+2. Stop a session that has met its "Done when" (and close it, if
+   temporary) or reached its budget: `sessions.sh --stop NAME <project
+   dir>`, which waits for the session to exit.
+3. Start what is needed, one at a time: `sessions.sh --detach <project
+   dir> NAME`, or `--detach --fresh NAME <project dir>` for a fresh
+   conversation. At most `MAX_SESSIONS` (default 2) sessions besides the
+   driver run at once; the launcher refuses a third, so a new one waits
+   for a stop.
+4. Write what waits on the owner, and the next briefs, into the notes.
+
+These three launcher forms (`--detach`, `--stop`, `--list`) are the only
+ones the driver's role allows; the driver never stops or restarts itself
+(the launcher refuses a stop run from the window it targets).
+
 ## The launcher
 
 [tools/sessions.sh](tools/sessions.sh) `<project dir>` opens a project's
@@ -62,6 +96,19 @@ Running it again re-attaches and reopens any closed window. A session
 already running outside tmux is never started a second time. It brings
 the handbook's checkout up to date first (only when clean and on `main`).
 
+- **Detached, stopped, listed, capped**: `--detach <project dir> NAME`
+  starts the one session NAME in its own window without attaching or
+  touching any other window. `--stop NAME <project dir>` types `/exit`
+  into its window, waits for the claude process to end and then closes
+  the window (a session stuck on a prompt is left running and said so).
+  `--list <project dir>` shows every recorded session as running,
+  stopped or closed, with its window. A start or resume of a session
+  other than the driver is refused while `MAX_SESSIONS` such sessions
+  are running (live claude processes, not windows; `MAX_SESSIONS` in
+  `~/.config/aka-org/config.env`, default 2).
+- **An exited session's window**: a window whose pane runs no claude
+  process counts as stopped, like a note window: a start or resume
+  replaces its pane.
 - **A fresh start**: `tools/sessions.sh --fresh NAME <project dir>`
   restarts a session on a new conversation (a new `--session-id`, first
   prompt "read the brief and your status file, and continue") and records
@@ -113,7 +160,7 @@ rules say what needs no prompt. A worker edits, tests and commits in its
 worktree, pushes its own branch (`git push`, never `main`, never `--force`
 other than `--force-with-lease`, never tags) and opens its pull request
 with the push tool's `open`; it doesn't merge or write to production.
-`ops` is asked before any production write or `--apply`; the driver edits
+`ops` is asked before any production write or `--apply`; the driver runs the launcher's `--detach`, `--stop` and `--list` and edits
 only the notes. Nobody merges -- the owner does. These rules prevent
 mistakes, not misuse: every session runs as the same user with the same
 keys, and a rule matches the command's text, not every way of running the
