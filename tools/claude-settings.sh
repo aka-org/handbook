@@ -16,13 +16,23 @@
 # value here replaces the user file's (a hook added only in the user file
 # under a shared key is dropped -- add it here instead). Safe to run twice.
 #
-# Reads claude/settings.json beside this script's directory and
-# ~/.claude/settings.json (CLAUDE_SETTINGS overrides). Needs jq.
+# claude/settings.json's auto-mode text is a template: tools/automode.py
+# fills its {{PLACEHOLDERS}} from each project's ops/project.env under
+# REPOS_DIR before the comparison and the apply, so both see the rendered
+# text. A line naming something no project defines is left out (said on
+# stderr).
+#
+# Reads claude/settings.json beside this script's directory,
+# ~/.claude/settings.json (CLAUDE_SETTINGS overrides) and the projects'
+# ops/project.env (tools/config.sh: REPOS_DIR). Needs jq and python3.
 set -u
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-SHARED="$HERE/claude/settings.json"
+. "$HERE/tools/config.sh"
+[ -f "$HERE/claude/settings.json" ] || { echo "no $HERE/claude/settings.json" >&2; exit 2; }
+SHARED=$(mktemp)
+trap 'rm -f "$SHARED"' EXIT
+python3 "$HERE/tools/automode.py" "$HERE/claude/settings.json" "$REPOS_DIR" > "$SHARED" || { echo "the shared settings could not be rendered" >&2; exit 2; }
 USER_FILE=${CLAUDE_SETTINGS:-$HOME/.claude/settings.json}
-[ -f "$SHARED" ] || { echo "no $SHARED" >&2; exit 2; }
 # The user file's content; a missing file reads as empty, so the
 # difference mode never writes anything.
 user_json() { if [ -f "$USER_FILE" ]; then cat "$USER_FILE"; else echo '{}'; fi; }
