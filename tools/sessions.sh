@@ -9,7 +9,9 @@
 # name for the brief, the status file, the worktree, the window and the
 # session). Each project gets its own tmux session; `Ctrl-b s` switches
 # between them. Run from a WSL shell; running it again re-attaches and
-# reopens any window that was closed.
+# reopens any window that was closed. A new tmux session also gets a window
+# named `store`, which serves the owner's reading store (STORE_DIR) on
+# 127.0.0.1:STORE_PORT (tools/store-server.sh).
 #
 # <project dir> is the project's main checkout or any worktree of it; the
 # notes are read from the main checkout's notes/.
@@ -329,6 +331,10 @@ fi
 # --- the tmux session
 if ! tmux has-session -t "$TMUX_SESSION" 2>/dev/null; then
   run tmux new-session -d -s "$TMUX_SESSION" -n _ -c "$MAIN"
+  # The store's web server (tools/store-server.sh) gets a window of its own,
+  # never a claude session and not counted by the cap; it exits at once when
+  # another project's window already serves the port.
+  run tmux new-window -d -t "$TMUX_SESSION" -n store -c "$MAIN" "$HERE/store-server.sh; exec bash"
 fi
 
 SELF_CMD=""

@@ -1,6 +1,11 @@
 # Sourced by the handbook's tools: loads the workstation settings.
 #
-# Sets REPOS_DIR, HANDBOOK_DIR, PUSH_TOOL, NOTES_ARCHIVE_DIR, STATE_DIR and MAX_SESSIONS (config.example.env describes each). Values come
+# Sets REPOS_DIR, HANDBOOK_DIR, PUSH_TOOL, STORE_DIR, STORE_PORT,
+# NOTES_ARCHIVE_DIR, STATE_DIR and MAX_SESSIONS (config.example.env
+# describes each). NOTES_ARCHIVE_DIR is derived when not set:
+# <STORE_DIR>/<project>/archive, <project> being $PROJECT (the caller sets it,
+# as sessions.sh does; a session archiving notes sets it to its project's
+# name before sourcing this file). Values come
 # from ~/.config/aka-org/config.env (or $AKA_CONFIG) when it exists, else
 # from the defaults below, so nothing needs the file to exist. A key already
 # set in the environment is left as it is. The file is
@@ -13,14 +18,16 @@ _cfg_default() {
     REPOS_DIR) echo "$HOME/repos" ;;
     HANDBOOK_DIR) echo "$HOME/repos/handbook" ;;
     PUSH_TOOL) echo "$HOME/repos/gcp-infra/tools/ghpr" ;;
-    NOTES_ARCHIVE_DIR) echo "$HOME/pokechamps-notes-archive" ;;
+    STORE_DIR) echo "$HOME/claudestore" ;;
+    STORE_PORT) echo 8765 ;;
+    NOTES_ARCHIVE_DIR) echo "$STORE_DIR/${PROJECT:-PROJECT}/archive" ;;
     STATE_DIR) echo "$HOME/.local/state" ;;
     MAX_SESSIONS) echo 2 ;;
   esac
 }
 
 _cfg_file=${AKA_CONFIG:-$HOME/.config/aka-org/config.env}
-for _k in REPOS_DIR HANDBOOK_DIR PUSH_TOOL NOTES_ARCHIVE_DIR STATE_DIR MAX_SESSIONS; do
+for _k in REPOS_DIR HANDBOOK_DIR PUSH_TOOL STORE_DIR STORE_PORT NOTES_ARCHIVE_DIR STATE_DIR MAX_SESSIONS; do
   [ -z "${!_k:-}" ] || continue   # a value already in the environment wins
   _v=""
   if [ -r "$_cfg_file" ]; then

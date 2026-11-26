@@ -39,6 +39,7 @@ only one project needs (its token, its timers) is a row of that project's
 | `~/.claude/CLAUDE.md` | imports the handbook for every session | tool | - | grep:handbook/CLAUDE.md | one line: `@~/repos/handbook/CLAUDE.md` |
 | `~/.tmux.conf` | draws a waiting window white on red | us | - | grep:m:!* | the lines in the handbook's `sessions-driver.md` ("Who is waiting") |
 | `~/.bashrc` | the `cs` function that runs the launcher | us | - | grep:cs() | the line below (the project's development doc points here) |
+| `~/claudestore` | the store of reading files and notes archives, one folder per project (`STORE_DIR`) | us | - | present | `mkdir ~/claudestore`; `tools/store-move.sh PROJECT --apply` copies the older locations in |
 | `~/.local/bin/gitleaks` | the secret scanner the commit checks run on staged changes (pinned release 8.30.1, its checksum verified against the release's checksums file) | tool | - | present | download `gitleaks_8.30.1_linux_x64.tar.gz` and `gitleaks_8.30.1_checksums.txt` from the gitleaks GitHub release `v8.30.1`; `sha256sum -c --ignore-missing` the checksums file; `install -m 755 gitleaks ~/.local/bin/` |
 <!-- workstation:end -->
 
@@ -57,13 +58,20 @@ cs() { local d=.; case "${1:-}" in */*) [ -d "$1" ] && { d=$1; shift; } ;; ?*) [
 
 ## Review files
 
-The owner reads review material as HTML in `C:\Users\aggel\Documents\Claudestore\`
-(`/mnt/c/Users/aggel/Documents/Claudestore/` from WSL), one folder per phase
-(`phaseR\`); never Downloads. The markdown is rendered with `marked` in a
-`node:26-alpine` container (the Python `markdown` package isn't installed
-here), with a light and dark stylesheet and the tables extension, and opened
-with `/mnt/c/Windows/System32/cmd.exe /c start <name>.html` run from that
-folder (`cmd.exe` is not on `PATH`).
+The owner's reading files and the notes archive are one store on Linux,
+`STORE_DIR` (`~/claudestore`, `config.example.env`), one folder per project:
+`<STORE_DIR>/<project>/archive/` holds a closed phase's notes
+(`NOTES_ARCHIVE_DIR`, derived from it) and `<STORE_DIR>/<project>/<phase>/`
+the rendered reviews of a phase (`phaseR/`); never Downloads, never the
+Windows side. `tools/store-server.sh` serves the store on `127.0.0.1:STORE_PORT`
+(8765), started by the launcher in a tmux window named `store`. The markdown is
+rendered with `marked` in a `node:26-alpine` container (the Python `markdown`
+package isn't installed here), with a light and dark stylesheet and the
+tables extension, into the phase's folder, and opened in the Windows browser
+with `/mnt/c/Windows/System32/cmd.exe /c start http://localhost:8765/<project>/<phase>/<name>.html`
+(`cmd.exe` is not on `PATH`; use the configured port). `tools/store-move.sh
+PROJECT` copies an older archive and review folder into this layout (a dry
+run until `--apply`; it leaves the originals).
 
 ## Memory
 
