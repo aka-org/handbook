@@ -91,6 +91,11 @@ the handbook's checkout up to date first (only when clean and on `main`).
   hook; the `UserPromptSubmit` and `PostToolUse` hooks clear it, in
   [claude/settings.json](claude/settings.json)). A finished turn or a
   report doesn't mark a window: it reaches the owner through the driver.
+- **The owner's list**: [tools/waiting.py](tools/waiting.py) `<project dir>`
+  merges every status file's "Waiting on the user" section into one list,
+  a block per session with the file's age, the oldest first, and flags
+  closed sessions whose worktree remains. The driver runs it instead of
+  reading each file.
 - **The status line** of every session: its name, the model, the context
   used, the subscription's 5-hour and weekly usage
   ([tools/statusline.sh](tools/statusline.sh)); `tools/usage.sh` lists
