@@ -1,5 +1,7 @@
 #!/bin/bash
 # tools/sessions.sh [--dry-run] [--detach] [--fresh NAME] <project dir> [NAME...]
+# tools/sessions.sh --stop NAME <project dir>
+# tools/sessions.sh --list <project dir>
 #
 # Opens a project's Claude Code sessions in one tmux session named after
 # the project (the basename of its main checkout: ~/repos/pokechamps ->
@@ -60,29 +62,59 @@
 # of an ended session is replaced. The old transcript stays on disk.
 # NAME is the only session the run touches.
 #
+# --stop NAME ends a running session cleanly: `/exit` is typed into its
+# window, its claude process is waited for (up to 60 seconds), and only then
+# is the window closed; a session that doesn't exit (a prompt waiting on a
+# choice) is left running, said so, and its window kept. Its record stays,
+# so a later run resumes it (or `--fresh` starts it anew). The session
+# whose own window runs this command is never stopped, so the driver
+# cannot end itself; a session running outside tmux is not stopped either.
+#
+# --list prints each session of the project (a brief in notes/ or a record):
+# its state -- `running` (a live claude process with the recorded id),
+# `stopped` (no live process; `no conversation yet` when it never started)
+# or `closed` (its status file says "-- closed") -- and its window.
+#
+# The cap: a session other than the driver (a brief whose role is not
+# driver) is started or resumed only while fewer than MAX_SESSIONS such
+# sessions are running (live claude processes with a recorded id, counted
+# when the run starts and once per session it starts; windows are not
+# counted). Over the cap the start is refused with a message and exit
+# status 1. MAX_SESSIONS comes from the workstation config (default 2).
+# --detach needs a NAME: the driver starts sessions one by one, never
+# every brief at once.
+#
+# A window whose pane runs no claude process (the shell left after a session
+# exited, or a note) counts as holding no session: a start or resume
+# replaces its pane instead of reporting "window open".
+#
 # Environment: SESSIONS_CMD, how the windows' notes tell you to start a
 # session (default: this script with the project dir); a project's own
-# wrapper sets it to its shorter command.
+# wrapper sets it to its shorter command. CLAUDE_CMD, the claude command
+# line (default `claude`; a test sets a stand-in).
 #
 # Reads: notes/next_agent_brief_*.md, notes/status/*.md (first lines),
 # ~/.claude/projects/<project>/*.jsonl (first messages only),
 # ~/.claude/sessions/*.json, the workstation settings (tools/config.sh).
 # Writes: the record <STATE_DIR>/<project>/sessions.tsv (name, session id), the tmux
-# session, ~/repos/handbook (fast-forward only).
+# session, ~/repos/handbook (fast-forward only; not on --list or --stop).
 set -u
-DRY=false; ATTACH=true; DIR=""; names=(); FRESH=""
+DRY=false; ATTACH=true; DIR=""; names=(); FRESH=""; STOP=""; LIST=false
 while [ $# -gt 0 ]; do
   a=$1; shift
   case "$a" in
     --dry-run) DRY=true ;;
     --detach) ATTACH=false ;;
     --fresh) [ $# -gt 0 ] || { echo "--fresh needs a session name" >&2; exit 2; }; FRESH=$1; shift ;;
+    --stop) [ $# -gt 0 ] || { echo "--stop needs a session name" >&2; exit 2; }; STOP=$1; shift ;;
+    --list) LIST=true ;;
     -*) echo "unknown option: $a" >&2; exit 2 ;;
     *) if [ -z "$DIR" ]; then DIR=$a; else names+=("$a"); fi ;;
   esac
 done
-[ -n "$DIR" ] || { echo "usage: $0 [--dry-run] [--detach] [--fresh NAME] <project dir> [NAME...]" >&2; exit 2; }
+[ -n "$DIR" ] || { echo "usage: $0 [--dry-run] [--detach] [--fresh NAME] <project dir> [NAME...] | --stop NAME <project dir> | --list <project dir>" >&2; exit 2; }
 [ -z "$FRESH" ] || names=("$FRESH")
+[ -z "$STOP" ] || names=("$STOP")
 MAIN=$(dirname "$(git -C "$DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")
 [ -d "$MAIN/notes" ] || { echo "no notes/ in the main checkout of $DIR ($MAIN)" >&2; exit 2; }
 PROJECT=$(basename "$MAIN")
@@ -93,12 +125,17 @@ STATE="$STATE_DIR/$PROJECT/sessions.tsv"
 PROJECTS="$HOME/.claude/projects/$(echo "$MAIN" | sed 's#[/.]#-#g')"
 HANDBOOK=$HANDBOOK_DIR
 START=${SESSIONS_CMD:-"$(cd "$(dirname "$0")" && pwd)/$(basename "$0") $MAIN"}
+CLAUDE=${CLAUDE_CMD:-claude}
+if $ATTACH || [ -n "$STOP" ] || $LIST; then DETACHED=false; else DETACHED=true; fi
+if $DETACHED && [ ${#names[@]} -eq 0 ]; then
+  echo "--detach needs the NAME of the session to start" >&2; exit 2
+fi
 
 say() { echo "$*"; }
 run() { if $DRY; then echo "  would: $*"; else "$@"; fi; }
 
 # --- the handbook, current before anything reads it
-if [ -d "$HANDBOOK/.git" ]; then
+if [ -z "$STOP" ] && ! $LIST && [ -d "$HANDBOOK/.git" ]; then
   branch=$(git -C "$HANDBOOK" symbolic-ref --short -q HEAD)
   if [ "$branch" = main ] && [ -z "$(git -C "$HANDBOOK" status --porcelain)" ]; then
     $DRY && say "handbook: would fast-forward" \
@@ -162,6 +199,50 @@ live_pid() {
   done
 }
 
+# Every live claude pid recorded in ~/.claude/sessions/, one per line.
+live_pids() {
+  for f in "$HOME"/.claude/sessions/*.json; do
+    [ -e "$f" ] || continue
+    pid=$(jq -r '.pid' "$f" 2>/dev/null)
+    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && echo "$pid"
+  done
+}
+
+# Prints 1 when a live claude process runs inside the process tree rooted at
+# the given pid (a tmux pane's shell), else nothing.
+pane_has_claude() {
+  ps -eo pid=,ppid= | awk -v root="$1" -v live="$(live_pids)" '
+    BEGIN { n = split(live, a, "\n"); for (i = 1; i <= n; i++) if (a[i] != "") L[a[i]] = 1 }
+    { par[$1] = $2 }
+    END { for (p in L) { q = p; while (q + 0 > 1) { if (q == root) { print 1; exit } q = par[q] } } }'
+}
+
+# The tmux window of a session: "<window id> session|note <pane pid>", empty
+# when none. Windows are found by id: a waiting one's name carries a leading
+# "!". A window counts as `session` only while its pane runs a claude
+# process; a note window, or the shell left behind by a session that
+# exited, is `note`.
+find_window() {
+  local wid ph pid
+  read -r wid ph pid < <(tmux list-windows -t "$TMUX_SESSION" -F '#{window_id} #{window_name} #{@placeholder} #{pane_pid}' 2>/dev/null \
+    | awk -v n="$1" '{ w = $2; sub(/^!/, "", w) } w == n { print $1, ($3 == "1" ? "note" : "session"), $4; exit }')
+  [ -n "$wid" ] || return 0
+  if [ "$ph" = session ] && [ -z "$(pane_has_claude "$pid")" ]; then ph=note; fi
+  echo "$wid $ph $pid"
+}
+
+# How many sessions other than the driver have a live claude process (the
+# recorded id of each name is looked up in ~/.claude/sessions/).
+running_count() {
+  local n c=0 id
+  for n in $(cut -f1 "$STATE" | sort -u); do
+    [ "$(role_of "$n")" = driver ] && continue
+    id=$(recorded "$n")
+    [ -n "$id" ] && [ -n "$(live_pid "$id")" ] && c=$((c + 1))
+  done
+  echo "$c"
+}
+
 # A "<Key>: <value>" line of the brief, lower-cased, if its value is one of
 # the allowed words.
 brief_line() {
@@ -200,15 +281,69 @@ role_settings() {
   fi
 }
 
+retired() { head -1 "$MAIN/notes/status/$1.md" 2>/dev/null | grep -qiE -- '-- *closed *$'; }
+
+SELF_WINDOW=$( [ -n "${TMUX_PANE:-}" ] && tmux display-message -p -t "$TMUX_PANE" '#{session_name}:#{window_id}' 2>/dev/null)
+
+# --- --list and --stop
+if $LIST; then
+  all=$( { cut -f1 "$STATE"; for f in "$MAIN"/notes/next_agent_brief_*.md; do [ -e "$f" ] && { n=$(basename "$f" .md); echo "${n#next_agent_brief_}"; }; done; } | sort -u)
+  for n in $all; do
+    id=$(recorded "$n"); w=$(find_window "$n"); win="no window"
+    [ -n "$w" ] && { read -r wid ph _ <<<"$w"; win="window $wid ($ph)"; }
+    if retired "$n"; then st=closed
+    elif [ -n "$id" ] && [ -n "$(live_pid "$id")" ]; then st="running (pid $(live_pid "$id"))"
+    elif [ -n "$id" ] && [ -e "$PROJECTS/$id.jsonl" ]; then st=stopped
+    else st="stopped, no conversation yet"; fi
+    printf '%-24s %-30s %s\n' "$n" "$st" "$win"
+  done
+  echo "running other than the driver: $(running_count) of $MAX_SESSIONS"
+  exit 0
+fi
+if [ -n "$STOP" ]; then
+  id=$(recorded "$STOP"); pid=""; [ -n "$id" ] && pid=$(live_pid "$id")
+  w=$(find_window "$STOP"); wid=""; [ -n "$w" ] && read -r wid _ <<<"$w"
+  if [ -n "$wid" ] && [ "$TMUX_SESSION:$wid" = "$SELF_WINDOW" ]; then
+    say "$STOP: this is the window running the command; a session never stops itself"; exit 1
+  fi
+  if [ -z "$pid" ]; then
+    say "$STOP: not running"
+    [ -n "$wid" ] && { run tmux kill-window -t "$TMUX_SESSION:$wid"; say "$STOP: window closed"; }
+    exit 0
+  fi
+  if [ -z "$wid" ] || [ -z "$(pane_has_claude "$(tmux display-message -p -t "$TMUX_SESSION:$wid" '#{pane_pid}')")" ]; then
+    say "$STOP: running outside this tmux session (pid $pid); end it where it runs"; exit 1
+  fi
+  if $DRY; then say "$STOP: would send /exit to window $wid, wait for pid $pid, close the window"; exit 0; fi
+  tmux send-keys -t "$TMUX_SESSION:$wid" -l '/exit'; sleep 1; tmux send-keys -t "$TMUX_SESSION:$wid" Enter
+  for _ in $(seq 60); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+  if kill -0 "$pid" 2>/dev/null; then
+    say "$STOP: still running after 60 seconds (pid $pid); window kept. It may be waiting on a prompt: answer it, then stop again."
+    exit 1
+  fi
+  tmux kill-window -t "$TMUX_SESSION:$wid" 2>/dev/null
+  say "$STOP: stopped (record kept; start again with $START $STOP, or --fresh)"
+  exit 0
+fi
+
 # --- the tmux session
 if ! tmux has-session -t "$TMUX_SESSION" 2>/dev/null; then
   run tmux new-session -d -s "$TMUX_SESSION" -n _ -c "$MAIN"
 fi
 
-retired() { head -1 "$MAIN/notes/status/$1.md" 2>/dev/null | grep -qiE -- '-- *closed *$'; }
-
-SELF_WINDOW=$( [ -n "${TMUX_PANE:-}" ] && tmux display-message -p -t "$TMUX_PANE" '#{session_name}:#{window_id}' 2>/dev/null)
 SELF_CMD=""
+
+STARTED=0; REFUSED=0
+# Refuses (returns 1, says why) a start of a session other than the driver
+# when MAX_SESSIONS others are already running or started by this run.
+cap_ok() {
+  [ "$(role_of "$1")" = driver ] && return 0
+  local running; running=$(( $(running_count) + STARTED ))
+  [ "$running" -lt "$MAX_SESSIONS" ] && return 0
+  say "$1: not started: $running sessions other than the driver are running (MAX_SESSIONS=$MAX_SESSIONS). Stop one first: $HERE/sessions.sh --stop NAME $MAIN"
+  REFUSED=1
+  return 1
+}
 
 for name in "${names[@]}"; do
   if retired "$name"; then
@@ -216,12 +351,10 @@ for name in "${names[@]}"; do
     continue
   fi
   # An open window is kept, unless it only holds a note (a session running
-  # elsewhere, or not started): that one's pane is replaced in place, so a
-  # rerun picks the session up. Windows are found by id: a waiting one's
-  # name carries a leading "!".
+  # elsewhere, not started, or exited): that one's pane is replaced in
+  # place, so a rerun picks the session up.
   wid=""; ph=""
-  read -r wid ph < <(tmux list-windows -t "$TMUX_SESSION" -F '#{window_id} #{window_name} #{@placeholder}' 2>/dev/null \
-    | awk -v n="$name" '{ w = $2; sub(/^!/, "", w) } w == n { print $1, ($3 == "1" ? "note" : "session"); exit }')
+  read -r wid ph _ < <(find_window "$name")
   if [ "$ph" = session ] && [ "$name" != "$FRESH" ]; then
     say "$name: window open"
     continue
@@ -229,7 +362,7 @@ for name in "${names[@]}"; do
   note=1
   role=$(role_of "$name"); model=$(model_of "$name")
   settings=$(role_settings "$role")
-  claude_cmd="claude"
+  claude_cmd="$CLAUDE"
   [ -n "$settings" ] && claude_cmd="$claude_cmd --settings '$settings'"
   claude_cmd="$claude_cmd --model '$model' -n '$name'"
   id=$(recorded "$name")
@@ -240,7 +373,9 @@ for name in "${names[@]}"; do
       say "$name: is running (pid $pid); not restarted. End it first, then run --fresh again."
       exit 1
     fi
+    cap_ok "$name" || continue
     id=$(python3 -c 'import uuid; print(uuid.uuid4())')
+    STARTED=$((STARTED + 1))
     record "$name" "$id"
     say "$name: starting fresh $id ($role, $model)"
     note=0
@@ -251,12 +386,16 @@ for name in "${names[@]}"; do
       say "$name: running elsewhere (pid $pid); its window waits"
       cmd="echo '$name runs elsewhere (pid $pid). Close it there, then: $START $name'; exec bash"
     else
+      cap_ok "$name" || continue
+      STARTED=$((STARTED + 1))
       say "$name: resuming $id ($role, $model)"
       note=0
       cmd="$claude_cmd -r '$id'; exec bash"
     fi
   elif $explicit; then
+    cap_ok "$name" || continue
     id=$(python3 -c 'import uuid; print(uuid.uuid4())')
+    STARTED=$((STARTED + 1))
     record "$name" "$id"
     say "$name: starting $id ($role, $model)"
     note=0
@@ -286,6 +425,7 @@ for name in "${names[@]}"; do
   fi
 done
 $DRY || tmux kill-window -t "$TMUX_SESSION:_" 2>/dev/null
+[ "$REFUSED" -eq 0 ] || { [ -z "$SELF_CMD" ] || exec tmux respawn-pane -k -t "$TMUX_PANE" -c "$MAIN" "$SELF_CMD"; exit 1; }
 
 if [ -n "$SELF_CMD" ]; then
   $DRY && { echo "  would: replace this window's pane last"; exit 0; }
