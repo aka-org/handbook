@@ -35,10 +35,23 @@ order below, parsed between the markers.
 | `~/.claude/settings.json` | the shared Claude Code settings (status line, hooks, auto mode) | tool | - | shared | `tools/claude-settings.sh --apply` |
 | `~/.claude/CLAUDE.md` | imports the handbook for every session | tool | - | grep:handbook/CLAUDE.md | one line: `@~/repos/handbook/CLAUDE.md` |
 | `~/.tmux.conf` | draws a waiting window white on red | us | - | grep:m:!* | the lines in the handbook's `sessions.md` ("Who is waiting") |
-| `~/.bashrc` | the `cs` function that runs the launcher | us | - | grep:cs() | `cs() { ...; }`, the line in the project's development doc |
+| `~/.bashrc` | the `cs` function that runs the launcher | us | - | grep:cs() | the line below (the project's development doc points here) |
 | `~/.local/bin/gitleaks` | the secret scanner the commit checks run on staged changes (pinned release 8.30.1, its checksum verified against the release's checksums file) | tool | - | present | download `gitleaks_8.30.1_linux_x64.tar.gz` and `gitleaks_8.30.1_checksums.txt` from the gitleaks GitHub release `v8.30.1`; `sha256sum -c --ignore-missing` the checksums file; `install -m 755 gitleaks ~/.local/bin/` |
 | `~/.config/systemd/user/pokechamps-check-*.timer` | the scheduled checks | us | - | timers:pokechamps-check-*:4 | the project's `ops/checks/install.sh --apply` |
 <!-- workstation:end -->
+
+## The `cs` function
+
+`~/.bashrc` holds one function that runs the launcher on a project and
+passes everything else to it (`cs --stop ops`, `cs ~/repos/pokechamps
+--fresh driver`, `cs ops`). Its first argument is the project only when
+it is a directory that holds `notes/`, or a path containing a `/`;
+otherwise it is an option or a session name (a bare `ops` is the session,
+not the folder `ops/` of the current project):
+
+```bash
+cs() { local d=.; case "${1:-}" in */*) [ -d "$1" ] && { d=$1; shift; } ;; ?*) [ -d "$1/notes" ] && { d=$1; shift; } ;; esac; SESSIONS_CMD=cs ~/repos/handbook/tools/sessions.sh "$d" "$@"; }
+```
 
 ## Gaps this list doesn't close
 - `gcloud`'s login has no file to check: the `gcloud` check asks it for a

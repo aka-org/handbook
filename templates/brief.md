@@ -9,6 +9,10 @@ in a new worktree off `main`. Keep your status file (template
 `status.md`) current after each step: the driver reads it and collects
 "Waiting on the user".
 
+**Budget:** about <N>% of the week. The driver stops the session (`sessions.sh
+--stop`) at its budget or when "Done when" is met, whichever comes first;
+the session itself stops at <N+Y>% of the week and reports what is left.
+
 ## Ships as
 - PR(s): <one PR for everything below / which units go in which PR, and why>
 - Releases: <yes, with its own Release X.Y.Z commit last / no (docs, CI) /
