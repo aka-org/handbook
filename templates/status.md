@@ -2,7 +2,7 @@
 <!-- When the session ends: this title ends in "-- closed" and Updated says why. -->
 
 Brief: next_agent_brief_<name>.md · worktree: <path> · branch: <name>
-Updated: <date time UTC>
+Updated: <date time zone>   <!-- Athens time from `date '+%F %R %Z'`, never typed -->
 
 ## Done
 - ...
