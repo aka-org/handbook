@@ -28,8 +28,12 @@ its setup step.
 hooks (the tmux mark on a waiting window; they add to whatever a project's
 own settings run), the plugins, and auto mode's description of the
 environment (`autoMode.environment`: the organisation, the projects, what
-is production and what is sensitive). The owner's own keys (model, theme,
-voice) live only in their file.
+is production and what is sensitive). That text is a template: its
+`{{PLACEHOLDERS}}` are filled by `tools/automode.py` from each project's
+`ops/project.env` (production project, hosts, context, and the few
+sentences a project writes for it), so the handbook holds nothing of any
+one project. The owner's own keys (model, theme, voice) live only in their
+file.
 
     tools/claude-settings.sh            # the difference, per shared key (exits 1 when they differ)
     tools/claude-settings.sh --apply    # sets the shared keys from here, after a backup
