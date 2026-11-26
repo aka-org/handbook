@@ -35,6 +35,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/repos/handbook/tools/commit-check.py",
+            "timeout": 60
+          }
+        ]
+      }
     ]
   },
   "enabledPlugins": {
