@@ -29,6 +29,16 @@ is turned into one.
   - **Verify** -- how to see it worked.
   - **Related** -- where the reasons are written down.
 
+## Expected events
+
+Anything expected at a time -- a job's run, a post, a certificate's
+renewal -- is verified by the project's scheduled checks (a script run by
+a timer on the workstation, costing no tokens when all is well), never by
+a session's reminder: `CronCreate` and `/loop` live only in a running
+session and are lost with it (a one-shot reminder set for a time never
+fired). Cloud scheduled tasks are only for work that needs nothing from
+the workstation (research).
+
 ## Secrets
 
 No secret ends up in Terraform state or in a repository: no HMAC key,

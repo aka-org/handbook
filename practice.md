@@ -79,6 +79,13 @@ needed from whether it happened to be used during a session: a session's
 work is scoped to what was asked. Check whether that area was ever in scope
 for the work done, and ask directly.
 
+## Procedures become skills
+
+A procedure a session runs more than twice becomes a skill (the project's
+`.claude/skills/`), its runbook or doc staying the source: the skill is
+the short trigger and the steps' order, not a second copy of the reasons.
+Candidates are noticed while working and listed, not built on the spot.
+
 ## Phases
 
 Work runs in phases of a plan, each handed to a fresh session with a
@@ -89,7 +96,9 @@ brief.
   user-facing docs, the plan); whatever isn't recorded is written there (or
   into the backlog if still open); the note is archived outside the
   repository, and anything citing it points at the doc instead. Only the
-  next phase's brief stays.
+  next phase's brief stays. The close also asks which procedure of the
+  phase ran more than twice and has no skill yet, and lists each as a
+  candidate (the backlog, or the next brief).
 - **The next brief**: at a phase's end, the next phase's brief is written
   out in the final reply, ready to paste, and saved in the notes
   directory, updated to the current state: what landed, the budget, the
