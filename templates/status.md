@@ -7,6 +7,10 @@ Updated: <date time zone>   <!-- Athens time from `date '+%F %R %Z'`, never type
 ## Done
 - <what, with the commit and the checks that passed on it>
 
+## Usage
+<!-- At each stop: `~/repos/handbook/tools/usage.sh --tokens --project <repo> <name>` -- fresh input, cache-write, cache-read, output, turns -->
+- <date time zone>: <the line it printed>
+
 ## Waiting on the user
 - <question, with the file to read>
 
