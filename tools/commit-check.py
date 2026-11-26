@@ -1,8 +1,8 @@
-"""The commit check for the handbook and gcp-infra: run by Claude Code
-before every Bash command a session runs (a PreToolUse hook in the
-repository's `.claude/settings.json`), it acts only on a `git commit` and
-blocks it -- exit 2, the reasons on stderr, which the session reads -- when
-the commit would break a rule a quick local check can see:
+"""The commit check for every repository: run by Claude Code before every
+Bash command a session runs (a PreToolUse hook of the user-level settings,
+`claude/settings.json` in this repository, which names this script by its
+full path), it acts only on a `git commit` and blocks it -- exit 2, the
+reasons on stderr, which the session reads -- when the commit would break a rule a quick local check can see:
 
 - the subject is not `area: what changed` (or `Release X.Y.Z`), or is
   longer than 72 characters (git.md, "Commits");
@@ -34,8 +34,9 @@ an editor or a shell variable has no subject in the command, and that one
 check is skipped.
 
 Input (stdin): the hook's JSON, `tool_name`, `tool_input.command`, `cwd`.
-Used as `python3 tools/commit-check.py` in the handbook and from the
-handbook's checkout (`${HANDBOOK_DIR:-$HOME/repos/handbook}`) in the others.
+Each block message says what is wrong, how to fix it and where the rule is
+written. A repository's own checks (pokechamps' `.claude/hooks/precommit.py`)
+run beside this one and cover only what is that project's.
 """
 import json
 import os
@@ -138,7 +139,9 @@ def check_shell(repo: str, files: list[str], all_staged: bool) -> str | None:
         if out.returncode:
             problems.append(f"{f}: {(out.stdout + out.stderr).strip()}")
     if problems:
-        return ("shellcheck:\n" if have else "bash -n (shellcheck is not installed):\n") + "\n".join(problems)
+        return (("shellcheck" if have else "bash -n (shellcheck is not installed)")
+                + " failed on a staged script; fix what it reports, `git add` the file and commit again:\n"
+                + "\n".join(problems))
     return None
 
 
@@ -147,13 +150,15 @@ def check_json(repo: str, files: list[str], all_staged: bool) -> str | None:
     if not js:
         return None
     if not shutil.which("jq"):
-        return "jq is not installed; JSON files can't be checked"
+        return ("jq is not installed, so the staged JSON files can't be checked; install it "
+                "(`sudo apt install jq`, workstation.md) and commit again")
     bad = []
     for f in js:
         out = subprocess.run(["jq", "empty"], input=staged_text(repo, f, all_staged), capture_output=True, text=True)
         if out.returncode:
             bad.append(f"{f}: {out.stderr.strip()}")
-    return ("jq empty:\n" + "\n".join(bad)) if bad else None
+    return ("A staged JSON file is not valid JSON; fix the syntax (`jq empty FILE` shows where), "
+            "`git add` it and commit again:\n" + "\n".join(bad)) if bad else None
 
 
 def check_terraform(repo: str, files: list[str]) -> str | None:
@@ -161,10 +166,12 @@ def check_terraform(repo: str, files: list[str]) -> str | None:
     if not tf:
         return None
     if not shutil.which("terraform"):
-        return "terraform is not installed; formatting can't be checked"
+        return ("terraform is not installed, so the staged .tf files can't be checked; install it "
+                "(workstation.md) and commit again")
     out = subprocess.run(["terraform", "fmt", "-check", "-diff", *tf], cwd=repo, capture_output=True, text=True)
     if out.returncode:
-        return "terraform fmt -check (run terraform fmt on them):\n" + (out.stdout + out.stderr).strip()[:1500]
+        return (f"A staged Terraform file is not formatted; run `terraform fmt {' '.join(tf)}`, `git add` "
+                "them and commit again:\n" + (out.stdout + out.stderr).strip()[:1500])
     return None
 
 
@@ -184,7 +191,10 @@ def check_secrets(repo: str, all_staged: bool) -> str | None:
     out = subprocess.run([exe, "stdin", "--no-banner", "--no-color", "--redact", "-v"], input=diff,
                          capture_output=True, text=True)
     if out.returncode:
-        return "gitleaks found a possible secret in the staged changes:\n" + (out.stdout + out.stderr).strip()[:2000]
+        return ("gitleaks found a possible secret in the staged changes. Take the value out (an environment "
+                "variable, or Secret Manager added by hand; operations.md, Secrets), restage and commit again; "
+                "if it is a false positive, tell the owner instead of working around the check:\n"
+                + (out.stdout + out.stderr).strip()[:2000])
     return None
 
 
@@ -198,7 +208,10 @@ def check_roles(repo: str, files: list[str]) -> str | None:
     # The staged files are the working tree's here: the test reads the tree.
     out = subprocess.run([sys.executable, script], capture_output=True, text=True, cwd=repo)
     if out.returncode:
-        return "tools/role-tests.py:\n" + (out.stdout + out.stderr).strip()[:2500]
+        return ("The rights a role file or tools/roles.py gives differ from the cases in tools/role-tests.py. "
+                "Run `python3 tools/role-tests.py` to see them: fix the rule if the case is right, or update the "
+                "case in the same commit if the new rule is intended (sessions-driver.md, Rule tests):\n"
+                + (out.stdout + out.stderr).strip()[:2500])
     return None
 
 
@@ -219,9 +232,11 @@ def main() -> int:
     subj = subject(command)
     if subj is not None:
         if not SUBJECT.match(subj):
-            problems.append(f"subject {subj!r} is not `area: what changed` (or `Release X.Y.Z`)")
+            problems.append(f"Subject {subj!r} is not `area: what changed` (or `Release X.Y.Z`). Rewrite it "
+                            "like `web: draw win-rate noise as a band` and put the detail in the body (git.md, Commits).")
         elif len(subj) > SUBJECT_MAX:
-            problems.append(f"subject is {len(subj)} characters, {SUBJECT_MAX} at most")
+            problems.append(f"Subject is {len(subj)} characters; the limit is {SUBJECT_MAX}. Shorten it to "
+                            "`area: what changed` and move the detail into the body, wrapped at 72 (git.md, Commits).")
     for msg in (check_shell(repo, files, all_staged), check_json(repo, files, all_staged), check_terraform(repo, files), check_roles(repo, files),
                 check_secrets(repo, all_staged)):
         if msg:

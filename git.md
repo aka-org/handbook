@@ -6,9 +6,11 @@
   at most, one change (`web: draw win-rate noise as a band`, `reports: drop
   the weekly's Singles section`). The detail and the why go in the body,
   wrapped at 72.
-- A repository may enforce this with a commit check before each session's
-  `git commit` (its `.claude/settings.json`); a blocked commit is fixed,
-  never forced past the check.
+- **The commit check** runs before every session's `git commit` in every
+  repository (`tools/commit-check.py`, a hook of the user-level settings;
+  a repository may add its own beside it, in its `.claude/settings.json`).
+  Its messages say what to fix and where the rule is; a blocked commit is
+  fixed, never forced past the check.
 
 ## Pull requests
 

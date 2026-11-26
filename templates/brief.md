@@ -9,6 +9,8 @@ in a new worktree off `main`; first check that `main` still works (the
 area's check, or a quick look at a page). Keep your status file (template
 `status.md`) current after each step: the driver reads it and collects
 "Waiting on the user".
+If a command is blocked, message the driver at once with the command and
+the reason (auto mode refuses without a prompt or a window mark).
 
 **Budget:** about <N>% of the week. The driver stops the session (`sessions.sh
 --stop`) at its budget or when "Done when" is met, whichever comes first;
