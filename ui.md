@@ -16,6 +16,14 @@
   what the reader couldn't work out without it. Units and scopes go into
   the heading or column label; method explanations go behind a tap or into
   the docs; keep only what changes how a figure is read.
+- **One shared kit.** Pages compose one set of shared components; what a
+  page adds that another could use goes back into the kit, and a fix to a
+  shared pattern is made in the kit so every page gets it, not page by page.
+- **Overlapping categories get one multi-select filter.** Where the values a
+  filter offers can hold together (a core fits several strategies), it is one
+  control that takes several values and returns what matches every one of
+  them, over the full real list of values; never two controls split into a
+  "primary" and an "additional" kind.
 - **Phone width by condensing.** A page that doesn't fit a phone (390 px)
   is condensed: shorter headers, image-only cells, fewer decimals,
   secondary columns folded into a compact line under the name. A

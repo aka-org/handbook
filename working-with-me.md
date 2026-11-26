@@ -50,3 +50,22 @@ approval prompt is not a substitute for reading it.
 When asked to write or show data "somewhere" for review (a rendered table,
 a comparison), default to a local file, not a published page; publish one
 only when asked.
+
+Review material for the owner to read and decide on (options, a measurement
+review, a prompt) is Markdown in the project's notes, plus a rendered HTML
+copy placed where the owner reads it and opened, because raw Markdown in
+the notes directory is hard to read and the notes are never committed. The
+folder, the renderer and how to open it on this machine are in
+`workstation.md` ("Review files"). Re-render after every edit; send
+screenshots only when asked or when a visual choice needs them.
+
+## Heavy work
+
+- **An algorithm change is iterated on a small sample.** While a change to
+  a computation that regenerates published output is being shaped, test it
+  on a small, local, representative sample (a few completions, a subset of
+  jobs run directly) and run the full regeneration once, when the approach
+  is settled: each full run rewrites real shared state, which costs far
+  more than its compute.
+- **Heavy local jobs run one at a time**, after checking free memory
+  (`workstation.md`, "Memory").

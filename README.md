@@ -54,7 +54,8 @@ it.
 | [practice.md](practice.md) | the backlog, thresholds, static checks, testing from a clean environment, runtime upgrades, phases |
 | [working-with-me.md](working-with-me.md) | measuring and verifying, plans and decisions, explaining, output |
 | [ui.md](ui.md) | charts, sorting, notes, phone layouts |
-| [sessions.md](sessions.md) | parallel sessions: roles, names, briefs, the launcher, who is waiting, rights |
+| [sessions.md](sessions.md) | parallel sessions, the part every session reads: roles, names, briefs, status files |
+| [sessions-driver.md](sessions-driver.md) | the driver's round, the launcher, who is waiting, rights per role (not imported; the driver's brief names it) |
 | [repos.md](repos.md) | the repositories in `~/repos`: what each is, its project, active or not (not imported: read when needed) |
 | [templates/](templates/) | a session's brief and status file |
 | [claude/settings.json](claude/settings.json) | the shared part of `~/.claude/settings.json` |
