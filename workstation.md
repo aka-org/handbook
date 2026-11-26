@@ -10,7 +10,7 @@ No value is written here or anywhere in a repository.
   listed here and never moved.
 - **Mode**: the most permissive mode accepted; `-` when none is required.
 - **Check**: what `tools/workstation-check.sh` verifies beyond the path
-  existing (the project doctors call it): `private` the mode only;
+  existing (the project doctors call it): `private` the mode only; `present` the path exists;
   `ssh-github` the SSH config names the key for github.com; `shared`
   `claude-settings.sh` reports no difference; `grep:TEXT` the file contains
   TEXT; `contexts:A,B` those kube contexts exist; `timers:GLOB:N` at least N
@@ -36,6 +36,7 @@ order below, parsed between the markers.
 | `~/.claude/CLAUDE.md` | imports the handbook for every session | tool | - | grep:handbook/CLAUDE.md | one line: `@~/repos/handbook/CLAUDE.md` |
 | `~/.tmux.conf` | draws a waiting window white on red | us | - | grep:m:!* | the lines in the handbook's `sessions.md` ("Who is waiting") |
 | `~/.bashrc` | the `cs` function that runs the launcher | us | - | grep:cs() | `cs() { ...; }`, the line in the project's development doc |
+| `~/.local/bin/gitleaks` | the secret scanner the commit checks run on staged changes (pinned release 8.30.1, its checksum verified against the release's checksums file) | tool | - | present | download `gitleaks_8.30.1_linux_x64.tar.gz` and `gitleaks_8.30.1_checksums.txt` from the gitleaks GitHub release `v8.30.1`; `sha256sum -c --ignore-missing` the checksums file; `install -m 755 gitleaks ~/.local/bin/` |
 | `~/.config/systemd/user/pokechamps-check-*.timer` | the scheduled checks | us | - | timers:pokechamps-check-*:4 | the project's `ops/checks/install.sh --apply` |
 <!-- workstation:end -->
 

@@ -16,7 +16,9 @@ the commit would break a rule a quick local check can see:
   changes the rights the sessions get, and `tools/role-tests.py` (the
   expected allow / ask / deny of each case, against the generated role
   files) reports a case that differs. Only in a repository that has the
-  script (the handbook).
+  script (the handbook);
+- `gitleaks` finds a possible secret in the staged changes (skipped with a
+  note when it isn't installed).
 
 Staged content is what is checked (with `git commit -a`, the working tree's
 for tracked files). Any other command passes untouched, after one JSON
@@ -166,6 +168,26 @@ def check_terraform(repo: str, files: list[str]) -> str | None:
     return None
 
 
+def check_secrets(repo: str, all_staged: bool) -> str | None:
+    """gitleaks over the staged diff (`git diff HEAD` with `-a`), values
+    redacted in its report. Skipped, with a note on stderr, when gitleaks
+    isn't installed (PATH or ~/.local/bin; install steps in the handbook's
+    workstation.md)."""
+    exe = shutil.which("gitleaks") or next(
+        (p for p in [os.path.expanduser("~/.local/bin/gitleaks")] if os.access(p, os.X_OK)), None)
+    if not exe:
+        print("commit check: gitleaks is not installed; secrets not scanned", file=sys.stderr)
+        return None
+    diff = git(repo, "diff", "HEAD" if all_staged else "--cached", "-U0", "--no-color")
+    if not diff.strip():
+        return None
+    out = subprocess.run([exe, "stdin", "--no-banner", "--no-color", "--redact", "-v"], input=diff,
+                         capture_output=True, text=True)
+    if out.returncode:
+        return "gitleaks found a possible secret in the staged changes:\n" + (out.stdout + out.stderr).strip()[:2000]
+    return None
+
+
 ROLE_FILES = re.compile(r"^(roles/.*|tools/roles\.py|tools/role-tests\.py)$")
 
 
@@ -200,7 +222,8 @@ def main() -> int:
             problems.append(f"subject {subj!r} is not `area: what changed` (or `Release X.Y.Z`)")
         elif len(subj) > SUBJECT_MAX:
             problems.append(f"subject is {len(subj)} characters, {SUBJECT_MAX} at most")
-    for msg in (check_shell(repo, files, all_staged), check_json(repo, files, all_staged), check_terraform(repo, files), check_roles(repo, files)):
+    for msg in (check_shell(repo, files, all_staged), check_json(repo, files, all_staged), check_terraform(repo, files), check_roles(repo, files),
+                check_secrets(repo, all_staged)):
         if msg:
             problems.append(msg)
     if problems:

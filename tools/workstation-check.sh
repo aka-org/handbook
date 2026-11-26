@@ -44,7 +44,7 @@ while IFS='|' read -r _ path what owner mode check how _; do
   if [ -n "$open" ]; then bad FAIL "$open" "chmod $mode"; continue; fi
   f=${files%%$'\n'*}
   case "$check" in
-    private|"") ok=true; msg="" ;;
+    private|present|"") ok=true; msg="" ;;
     ssh-github) ssh -G github.com </dev/null 2>/dev/null | grep -qxE "identityfile (~|$HOME)/.ssh/homelab" && ok=true || { ok=false; msg="doesn't name ~/.ssh/homelab for github.com"; } ;;
     shared) "$HERE/claude-settings.sh" >/dev/null 2>&1 && ok=true || { ok=false; msg="differs from the handbook's shared settings"; } ;;
     grep:*) grep -qF -- "${check#grep:}" "$f" && ok=true || { ok=false; msg="lacks \"${check#grep:}\""; } ;;
