@@ -5,7 +5,8 @@ You're session `<name>` (`claude -n <name>`; status `<notes>/status/<name>.md`, 
 
 Read first: the project's context page, its CLAUDE.md in full, the plan's
 "<phase>" and each backlog item named below, quoted before you start. Work
-in a new worktree off `main`. Keep your status file (template
+in a new worktree off `main`; first check that `main` still works (the
+area's check, or a quick look at a page). Keep your status file (template
 `status.md`) current after each step: the driver reads it and collects
 "Waiting on the user".
 
@@ -40,7 +41,7 @@ building it.
    stays open.
 
 ## Done when
-- [ ] <the unit's own result, checked how (measured / page checked / output identical)>
+- [ ] <the unit's own result, checked end to end: measured / page checked / output identical>
 - [ ] pyflakes / `npm run check` / `values_check.py` on what changed
 - [ ] docs and changelog updated; backlog: done items removed, partial closure named
 - [ ] runbook written or updated, if an operation changed

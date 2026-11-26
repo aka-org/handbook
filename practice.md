@@ -72,6 +72,24 @@ generalised slightly (arguments, not hard-coded paths) and kept in the
 repository's matching tool directory with a README entry, not left in a
 scratchpad. Look there before writing a new one.
 
+## Ignore patterns
+
+A bare directory name in `.gitignore` (`data/`, no leading slash) matches
+that name at every depth. In a repository with two directories of one name
+that differ in purpose (a regenerated `data/` and a hand-written
+`engine/data/`), the pattern silently excludes the tracked one, which then
+sits uncommitted and unbacked-up. Anchor a pattern meant for one place
+(`/data/`), and when a name repeats check `git ls-files <dir>` and
+`git check-ignore -v` for each directory of that name.
+
+## Memories
+
+A memory is for a preference of the owner's or a fact about them and the
+machine, never for how a project works (that is a doc of the project) nor
+how any project is worked (that is the handbook). When a rule is learned
+that belongs in one of those, it is written there and not kept as a memory;
+a phase's close reads the project's memory index for ones to move.
+
 ## Judging whether a feature is needed
 
 Don't judge whether an existing feature, command or code path is still

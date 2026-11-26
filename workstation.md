@@ -34,7 +34,7 @@ order below, parsed between the markers.
 | `~/.kube/config` | the kube contexts `minikube` and the project's production one | tool | 600 | contexts:minikube | `minikube start`; the project's `gcloud container clusters get-credentials` line (its development doc) |
 | `~/.claude/settings.json` | the shared Claude Code settings (status line, hooks, auto mode) | tool | - | shared | `tools/claude-settings.sh --apply` |
 | `~/.claude/CLAUDE.md` | imports the handbook for every session | tool | - | grep:handbook/CLAUDE.md | one line: `@~/repos/handbook/CLAUDE.md` |
-| `~/.tmux.conf` | draws a waiting window white on red | us | - | grep:m:!* | the lines in the handbook's `sessions.md` ("Who is waiting") |
+| `~/.tmux.conf` | draws a waiting window white on red | us | - | grep:m:!* | the lines in the handbook's `sessions-driver.md` ("Who is waiting") |
 | `~/.bashrc` | the `cs` function that runs the launcher | us | - | grep:cs() | the line below (the project's development doc points here) |
 | `~/.local/bin/gitleaks` | the secret scanner the commit checks run on staged changes (pinned release 8.30.1, its checksum verified against the release's checksums file) | tool | - | present | download `gitleaks_8.30.1_linux_x64.tar.gz` and `gitleaks_8.30.1_checksums.txt` from the gitleaks GitHub release `v8.30.1`; `sha256sum -c --ignore-missing` the checksums file; `install -m 755 gitleaks ~/.local/bin/` |
 | `~/.config/systemd/user/pokechamps-check-*.timer` | the scheduled checks | us | - | timers:pokechamps-check-*:4 | the project's `ops/checks/install.sh --apply` |
@@ -52,6 +52,26 @@ not the folder `ops/` of the current project):
 ```bash
 cs() { local d=.; case "${1:-}" in */*) [ -d "$1" ] && { d=$1; shift; } ;; ?*) [ -d "$1/notes" ] && { d=$1; shift; } ;; esac; SESSIONS_CMD=cs ~/repos/handbook/tools/sessions.sh "$d" "$@"; }
 ```
+
+## Review files
+
+The owner reads review material as HTML in `C:\Users\aggel\Documents\Claudestore\`
+(`/mnt/c/Users/aggel/Documents/Claudestore/` from WSL), one folder per phase
+(`phaseR\`); never Downloads. The markdown is rendered with `marked` in a
+`node:26-alpine` container (the Python `markdown` package isn't installed
+here), with a light and dark stylesheet and the tables extension, and opened
+with `/mnt/c/Windows/System32/cmd.exe /c start <name>.html` run from that
+folder (`cmd.exe` is not on `PATH`).
+
+## Memory
+
+The host has about 7.7 GB, with minikube holding a large share; one teams
+preview peaks near 1.6 GB. Three heavy jobs run in parallel, each loading
+every regulation, exhausted it and crashed the host. Heavy local jobs (a
+teams preview, classifying all regulations' real teams, a bring or race
+check) run one at a time after `free -h`, one regulation per process when a
+job loads several, and a local API or waiting loop is stopped when done. The
+same limit holds for sessions: it is why `MAX_SESSIONS` is 2.
 
 ## Gaps this list doesn't close
 - `gcloud`'s login has no file to check: the `gcloud` check asks it for a

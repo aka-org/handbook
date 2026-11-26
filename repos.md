@@ -26,4 +26,4 @@ archiving it.
 A new repository's settings and first steps are gcp-infra's
 `docs/manual-setup.md`; once it exists, it gets a row here. A project with
 parallel sessions keeps a `notes/` directory in its main checkout for the
-launcher ([sessions.md](sessions.md)).
+launcher ([sessions-driver.md](sessions-driver.md)).

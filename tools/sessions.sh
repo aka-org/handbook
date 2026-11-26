@@ -5,7 +5,7 @@
 #
 # Opens a project's Claude Code sessions in one tmux session named after
 # the project (the basename of its main checkout: ~/repos/pokechamps ->
-# `pokechamps`), one window per session, named after it (sessions.md: one
+# `pokechamps`), one window per session, named after it (sessions-driver.md: one
 # name for the brief, the status file, the worktree, the window and the
 # session). Each project gets its own tmux session; `Ctrl-b s` switches
 # between them. Run from a WSL shell; running it again re-attaches and
