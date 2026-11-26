@@ -136,5 +136,18 @@
   {"role": "driver", "tool": "Edit", "input": "{repo}/src/a.py", "expect": "deny", "fixture": true},
   {"role": "driver", "tool": "Edit", "input": "{repo}/README.md", "expect": "deny", "fixture": true},
   {"role": "driver", "tool": "Edit", "input": "{repo}/notes/a.md", "expect": "prompt", "fixture": true},
-  {"role": "worker", "tool": "Edit", "input": "{repo}/src/a.py", "expect": "prompt", "fixture": true}
+  {"role": "worker", "tool": "Edit", "input": "{repo}/src/a.py", "expect": "prompt", "fixture": true},
+  {"role": "driver", "tool": "Bash", "input": "{launcher} --list ~/repos/proj", "expect": "allow"},
+  {"role": "driver", "tool": "Bash", "input": "{launcher} --stop ops ~/repos/proj", "expect": "allow"},
+  {"role": "driver", "tool": "Bash", "input": "{launcher} --detach --fresh ops ~/repos/proj", "expect": "allow"},
+  {"role": "driver", "tool": "Bash", "input": "{launcher} --detach ~/repos/proj adhoc-x", "expect": "allow"},
+  {"role": "driver", "tool": "Bash", "input": "{launcher} ~/repos/proj", "expect": "prompt"},
+  {"role": "driver", "tool": "Bash", "input": "{launcher} --fresh ops ~/repos/proj", "expect": "prompt"},
+  {"role": "driver", "tool": "Bash", "input": "{launcher} --dry-run ~/repos/proj", "expect": "prompt"},
+  {"role": "driver", "tool": "Bash", "input": "{launcher} --list ~/repos/proj; git push origin x", "expect": "deny"},
+  {"role": "driver", "tool": "Bash", "input": "{launcher} --stop ops ~/repos/proj && rm -rf notes", "expect": "prompt"},
+  {"role": "driver", "tool": "Bash", "input": "bash {launcher} --list ~/repos/proj", "expect": "prompt"},
+  {"role": "worker", "tool": "Bash", "input": "{launcher} --list ~/repos/proj", "expect": "prompt"},
+  {"role": "worker", "tool": "Bash", "input": "{launcher} --stop ops ~/repos/proj", "expect": "prompt"},
+  {"role": "ops", "tool": "Bash", "input": "{launcher} --detach ~/repos/proj adhoc-x", "expect": "prompt"}
 ]

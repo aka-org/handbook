@@ -1,5 +1,5 @@
 {
-  "$comment": "The driver session (coordination, decisions, tracking), passed by ops/sessions.sh with --settings: reads everything, writes only notes/; no code, docs or config edits, commits, pushes or production writes.",
+  "$comment": "The driver session (coordination, decisions, tracking), passed by ops/sessions.sh with --settings: reads everything, writes only notes/ and runs the launcher to start, stop and list sessions (the three forms under expand.allow, nothing else of it); no code, docs or config edits, commits, pushes or production writes.",
   "permissions": {
     "deny": [
       "Bash(gcloud * add*)",
@@ -36,6 +36,11 @@
     ]
   },
   "expand": {
+    "allow": [
+      "Bash({launcher} --detach *)",
+      "Bash({launcher} --list *)",
+      "Bash({launcher} --stop *)"
+    ],
     "deny": [
       "Bash({wrapper}* --apply*)",
       "Bash({wrapper}*ghpr*)",

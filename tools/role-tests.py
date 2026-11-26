@@ -13,7 +13,8 @@ Code decides a permission rule, then compares. Exit 1 when any case
 differs, printing each. The default tests file is `roles/tests.json`;
 A case marked `"fixture": true` depends on the fixture project's own
 paths and is skipped with another fragment. `{ctx}` in an input is the env's first production kube context, `{home}`
-the home directory, `{push_tool}` the configured push tool, `{repo}` a
+the home directory, `{push_tool}` the configured push tool, `{launcher}` the
+handbook's tools/sessions.sh, `{repo}` a
 path inside the fixture project's repository glob.
 
 The matching is an approximation of Claude Code's, written from its
@@ -29,7 +30,11 @@ documented behaviour (checked by the cases that pin it down):
     ends in ` *` also matches the bare command;
   - an Edit / Write rule is a path pattern: `~/` is the home directory, a
     leading `//` an absolute path, `*` any characters but `/`, `**` any
-    characters, and a rule `Edit(...)` applies to Write too and the reverse.
+    characters. A rule `Edit(...)` covers every file-writing tool, Write
+    included, as in Claude Code (a `Write(...)` rule is never matched there,
+    which is why the rule files carry only Edit rules); a case with tool
+    Write is therefore decided by the Edit rules, and a Write rule is
+    treated the same way here.
   - what it does not model: command substitution, a wrapper that strips
     (`timeout`, `nohup`) before matching, `$VAR` expansion, a Read rule.
 
@@ -137,6 +142,7 @@ def main() -> int:
     ctx = roles.env_lists(a.env).get("ctx", ["prod-ctx"])[0]
     sub = {"{ctx}": ctx, "{home}": str(Path.home()),
            "{push_tool}": roles.config_value("PUSH_TOOL", "~/repos/gcp-infra/tools/ghpr"),
+           "{launcher}": roles.config_value("HANDBOOK_DIR", "~/repos/handbook") + "/tools/sessions.sh",
            "{repo}": str(Path.home() / "repos/demo")}
     built = {}
     bad = 0
