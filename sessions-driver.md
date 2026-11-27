@@ -18,7 +18,9 @@ nothing but the driver. A round:
 2. Stop a session that has met its "Done when" (and close it, if
    temporary) or reached its budget; when the owner means to merge its
    pull request at once, leave it running until the merge and its own
-   cleanup (worktree and branch removed), and put that in its brief;
+   cleanup (worktree and branch removed), and put that in its brief: the
+   session watches for the merge itself (sessions.md, "Words"), so the
+   driver doesn't poll;
    housekeeping in a later brief is for pull requests that wait: `sessions.sh --stop NAME <project
    dir>`, which waits for the session to exit.
 3. Ask the owner before starting any session; on their yes, start it, one
