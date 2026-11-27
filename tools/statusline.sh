@@ -11,7 +11,12 @@
 # `context_window.used_percentage`, `rate_limits.five_hour` and
 # `.seven_day` with `used_percentage` and `resets_at` in epoch seconds);
 # a field it hasn't filled yet (early in a session, before the first
-# answer) is left out of the line. Needs jq.
+# answer) is left out of the line. The context figure is also left out
+# when it is 0 or `context_window.current_usage` is null: the figure comes
+# from the last answer's token counts, so a session whose last answer is
+# gone (right after a compaction, or at its start) reads 0 while the
+# window is not empty, and a missing figure is better than a wrong one.
+# Needs jq.
 #
 # It also saves that JSON, with the time it was written, to
 # ~/.local/state/claude-usage/<session name, else id>.json, so
@@ -31,7 +36,9 @@ pct() { [ -n "$1" ] && printf '%.0f%%' "$1"; }
 parts=()
 name=$(get .session_name); [ -n "$name" ] && parts+=("$name")
 model=$(get .model.display_name); [ -n "$model" ] && parts+=("$model")
-ctx=$(get .context_window.used_percentage); [ -n "$ctx" ] && parts+=("ctx $(pct "$ctx")")
+ctx=$(get .context_window.used_percentage)
+have=$(get .context_window.current_usage)
+[ -n "$ctx" ] && [ -n "$have" ] && [ "${ctx%.*}" != 0 ] && parts+=("ctx $(pct "$ctx")")
 five=$(get .rate_limits.five_hour.used_percentage)
 if [ -n "$five" ]; then
   reset=$(get .rate_limits.five_hour.resets_at)
