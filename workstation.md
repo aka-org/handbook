@@ -41,6 +41,9 @@ only one project needs (its token, its timers) is a row of that project's
 | `~/.bashrc` | the `cs` function that runs the launcher | us | - | grep:cs() | the line below (the project's development doc points here) |
 | `~/claudestore` | the store of reading files and notes archives, one folder per project (`STORE_DIR`) | us | - | present | `mkdir ~/claudestore`; `tools/store-move.sh PROJECT --apply` copies the older locations in |
 | `~/.local/bin/gitleaks` | the secret scanner the commit checks run on staged changes (pinned release 8.30.1, its checksum verified against the release's checksums file) | tool | - | present | download `gitleaks_8.30.1_linux_x64.tar.gz` and `gitleaks_8.30.1_checksums.txt` from the gitleaks GitHub release `v8.30.1`; `sha256sum -c --ignore-missing` the checksums file; `install -m 755 gitleaks ~/.local/bin/` |
+| `/usr/bin/shellcheck` | the shell linter the commit check runs on staged scripts (without it only `bash -n` runs) | tool | - | present | `sudo apt install -y shellcheck` (the owner runs it) |
+| `/usr/bin/jq` | reads JSON in the status line, the usage list and the commit check's JSON test | tool | - | present | `sudo apt install -y jq` (the owner runs it) |
+| `/usr/local/bin/terraform` | the commit check's `terraform fmt -check` on staged `.tf` files | tool | - | present | HashiCorp's install steps for Ubuntu (the owner runs them) |
 <!-- workstation:end -->
 
 ## The `cs` function

@@ -128,12 +128,17 @@ def is_shell(repo: str, f: str, text: str) -> bool:
 def check_shell(repo: str, files: list[str], all_staged: bool) -> str | None:
     problems = []
     have = shutil.which("shellcheck")
+    noted = False
     for f in files:
         if not os.path.exists(os.path.join(repo, f)) or f.endswith((".json", ".md", ".py")):
             continue
         text = staged_text(repo, f, all_staged)
         if not is_shell(repo, f, text):
             continue
+        if not have and not noted:
+            print("commit check: shellcheck is not installed; staged scripts are only syntax-checked "
+                  "with `bash -n` (install: `sudo apt install -y shellcheck`, workstation.md)", file=sys.stderr)
+            noted = True
         cmd = ["shellcheck", "-x", "-"] if have else ["bash", "-n"]
         out = subprocess.run(cmd, input=text, capture_output=True, text=True, cwd=repo)
         if out.returncode:
