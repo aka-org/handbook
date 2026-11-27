@@ -150,7 +150,9 @@ rebasing a closed session's branch. The driver runs the launcher's
 `--detach`, `--stop` and `--list` and edits only the notes. Nobody merges -- the owner does. These rules prevent
 mistakes, not misuse: every session runs as the same user with the same
 keys, and a rule matches the command's text, not every way of running the
-same program.
+same program. No allow rule has a `*` or an option before the verb
+(`git -c core.pager=CMD tag` would run `CMD` unprompted); a session runs
+`git` in the repository it `cd`s to, and `role-tests.py` fails on such a rule.
 
 **Rule tests.** `tools/role-tests.py` holds the rules to a table
 (`roles/tests.json`: command or path, role, expected allow / ask / deny /

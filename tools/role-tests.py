@@ -131,6 +131,14 @@ def decide(perms: dict, tool: str, text: str) -> str:
     return "allow" if results and all(r == "allow" for r in results) else "prompt"
 
 
+def lint(role: str, perms: dict) -> list[str]:
+    """Allow rules Claude Code warns about at every start: a `*` (or an option)
+    before the verb of git, which lets `git -c core.pager=CMD tag` through."""
+    return [f"{role}: allow rule {r} lets options sit before the verb"
+            for r in perms.get("allow", [])
+            if re.match(r"Bash\(git\s+[-*]", r) or re.match(r"Bash\(\w+\s+\*[^)]*\s\w", r)]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--tests", default=str(ROOT / "roles/tests.json"))
@@ -161,6 +169,10 @@ def main() -> int:
         if not ok or a.v:
             print(f"{'ok  ' if ok else 'FAIL'} {role:6} {c.get('tool', 'Bash'):5} {text!r}: expected {c['expect']}, got {got}"
                   + (f"  ({c['note']})" if c.get("note") and not ok else ""))
+    for role in ("worker", "ops", "driver"):
+        for msg in lint(role, roles.build(role, a.fragment, a.env)["permissions"]):
+            print("FAIL", msg)
+            bad += 1
     print(f"{len(cases) - bad}/{len(cases)} role cases as expected")
     return 1 if bad else 0
 

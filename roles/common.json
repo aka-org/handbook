@@ -96,6 +96,9 @@
       "git -C *",
       "git -c *"
     ],
+    "gitplain": [
+      "git"
+    ],
     "tagstart": [
       "0",
       "1",
@@ -237,20 +240,20 @@
       "Bash({git} tag* --local-user*)"
     ],
     "allow": [
-      "Bash({git} tag)",
-      "Bash({git} tag -l)",
-      "Bash({git} tag -l *)",
-      "Bash({git} tag --list*)",
-      "Bash({git} tag --sort=*)",
-      "Bash({git} tag --contains*)",
-      "Bash({git} tag --no-contains*)",
-      "Bash({git} tag --merged*)",
-      "Bash({git} tag --no-merged*)",
-      "Bash({git} tag --points-at*)",
-      "Bash({git} tag -n)",
-      "Bash({git} tag -n *)",
-      "Bash({git} tag -v *)",
-      "Bash({git} tag --format=*)"
+      "Bash({gitplain} tag)",
+      "Bash({gitplain} tag -l)",
+      "Bash({gitplain} tag -l *)",
+      "Bash({gitplain} tag --list*)",
+      "Bash({gitplain} tag --sort=*)",
+      "Bash({gitplain} tag --contains*)",
+      "Bash({gitplain} tag --no-contains*)",
+      "Bash({gitplain} tag --merged*)",
+      "Bash({gitplain} tag --no-merged*)",
+      "Bash({gitplain} tag --points-at*)",
+      "Bash({gitplain} tag -n)",
+      "Bash({gitplain} tag -n *)",
+      "Bash({gitplain} tag -v *)",
+      "Bash({gitplain} tag --format=*)"
     ]
   }
 }
