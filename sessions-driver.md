@@ -9,12 +9,19 @@ the launcher or the role files. Every launched session reads
 The driver starts and stops the sessions by need; the owner starts
 nothing but the driver. A round:
 
-1. Read the sessions' messages (each unit end, wait, stop or blocked
-   command arrives as one), then every status file through
+1. Read the state, not messages: `claude agents --json` (each session
+   busy, idle, or waiting on the owner and for what), `tools/state.sh tail`
+   (merges, releases, stops, blocked commands, clashes; `state.sh slot who`
+   for the heavy-job slot), then every status file through
    `tools/waiting.py <project dir>` (the open sessions' questions, oldest
    first; closed sessions whose worktree remains; closed sessions whose
    waiting section was never cleared, by name only) and `sessions.sh
-   --list <project dir>` (who runs).
+   --list <project dir>` (who runs). The driver is the planner and the
+   overview, not a relay: sessions order their own slot, claims and
+   dependencies through the state; the driver drafts plans and briefs with
+   the owner, decides the order and the start of sessions, watches usage,
+   and tells the owner what changed. One Monitor on `events.log` (30 min
+   cap, re-armed) is for an event that can't wait.
 2. Stop a session that has met its "Done when" (and close it, if
    temporary) or reached its budget; when the owner means to merge its
    pull request at once, leave it running until the merge and its own
@@ -114,8 +121,8 @@ the handbook's checkout up to date first (only when clean and on `main`).
   ([tools/tmux-mark.sh](tools/tmux-mark.sh), run by the `Notification`
   hook; the `UserPromptSubmit` and `PostToolUse` hooks clear it, in
   [claude/settings.json](claude/settings.json)). A finished turn or a
-  report doesn't mark a window: the session messages the driver
-  (sessions.md, "Telling the driver"), and the driver tells the owner.
+  report doesn't mark a window: the session records it (sessions.md,
+  "Recording state"), and the driver tells the owner.
 - **The owner's list**: [tools/waiting.py](tools/waiting.py) `<project dir>`
   merges the open sessions' "Waiting on the user" sections into one list,
   a block per session with the file's age, the oldest first, and flags

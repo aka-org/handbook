@@ -90,10 +90,13 @@ beside it (the handbook checkout, `HANDBOOK_DIR`, by default
   `date '+%F %R %Z'`, never typed. A status file's time is checked by a
   hook. A usage figure is read from `tools/usage.sh` in the same turn,
   never estimated or carried from an earlier reading.
-- **A session started from a brief messages the driver** when a unit
-  ends, when it waits on the owner, when it stops, and at once when a
-  command is blocked ([sessions.md](sessions.md)). A finished turn alone
-  reaches nobody.
+- **A session started from a brief records its state, not messages**
+  ([sessions.md](sessions.md), "Recording state"): its status file after
+  each step, an event line in the shared log (`tools/state.sh event`) for a
+  merge, a release, a stop, a blocked command or a clash, and the heavy-job
+  slot (`tools/state.sh slot run heavy -- <job>`). It asks the owner
+  directly in its window. Every message to another session is a model turn
+  that re-reads that session's whole context.
 - **"Done"** names the commit and the checks that passed on it. "Done
   when" means checked end to end.
 - **Plans**: in plan mode, narrate the plan (phases, decisions, reasons)

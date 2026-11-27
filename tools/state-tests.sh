@@ -1,0 +1,74 @@
+#!/bin/bash
+# tools/state-tests.sh
+#
+# Checks tools/state.sh against a scratch state directory (STATE_DIR in a
+# mktemp directory, no real config read). Cases: a slot excludes a second
+# holder and times out with 75; a holder killed with SIGKILL frees the slot
+# at once; a command's orphaned child does not keep it; `slot who` names the
+# holder; events append whole lines, reject an unknown kind and flatten
+# newlines, survive 20 concurrent writers; `wait` finds an old event, times
+# out, and wakes on a later one; claims clash on the same path, on a parent
+# or child path and on the same branch but not on a sibling path; a clash is
+# logged; `release` and a `stop` event free claims; a claim of a session that
+# is no longer live is dropped; `claim --wait` goes through after a release.
+# Prints one line per case and exits 1 if any fails.
+#
+# Writes only under a mktemp directory, removed at exit. Needs util-linux flock.
+set -u
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+export AKA_CONFIG=$T/none.env STATE_DIR=$T/state STATE_LIVE_CMD=true
+S() { "$HERE/tools/state.sh" -p t "$@"; }
+fail=0
+check() { if [ "$2" = 0 ]; then echo "ok    $1"; else echo "FAIL  $1"; fail=1; fi; }
+D=$STATE_DIR/t/coord
+
+# slots
+S --as a slot run heavy -- sleep 4 & sleep 0.5
+S --as b slot run heavy -w 1 -- true; rc=$?
+[ $rc = 75 ]; check "a held slot makes a second holder time out (exit $rc)" $?
+S slot who heavy | grep -q 'held by a'; check "slot who names the holder" $?
+wait
+S slot who heavy | grep -q free; check "the slot is free after the holder exits" $?
+
+S --as a slot run heavy -- sleep 6 & sleep 0.5
+kill -9 "$(pgrep -f "^flock .*slots/heavy.lock" | head -1)"; sleep 0.3
+s=$(date +%s%N); S --as b slot run heavy -w 5 -- true; rc=$?; e=$(( ($(date +%s%N)-s)/1000000 ))
+[ $rc = 0 ] && [ $e -lt 1500 ]; check "a holder killed with SIGKILL frees the slot (next got it in $e ms)" $?
+
+S --as a slot run heavy -- bash -c 'sleep 5 & exit 0'; sleep 0.3
+s=$(date +%s%N); S --as b slot run heavy -w 5 -- true; rc=$?; e=$(( ($(date +%s%N)-s)/1000000 ))
+[ $rc = 0 ] && [ $e -lt 1500 ]; check "an orphaned child does not keep the slot ($e ms)" $?
+
+# events
+S --as a event pr-merged '#12 done'; S --as a event note $'two\nlines'
+[ "$(wc -l < "$D/events.log")" = 2 ] && grep -q ' a pr-merged #12 done$' "$D/events.log"; check "events are one line each" $?
+S event bogus 2>/dev/null; rc=$?; [ $rc = 2 ]; check "an unknown kind is refused (exit $rc)" $?
+: > "$D/events.log"
+for i in $(seq 20); do S --as "w$i" event note "line $i with some padding to make it longer than a few bytes" & done; wait
+[ "$(wc -l < "$D/events.log")" = 20 ] && [ "$(grep -c ' note line [0-9]* with some padding' "$D/events.log")" = 20 ]; check "20 concurrent writers keep 20 whole lines" $?
+
+# wait
+S --as a event release-out 0.11.0
+out=$(S wait release-out 0.11.0 -w 3); rc=$?
+[ $rc = 0 ] && grep -q 'release-out 0.11.0' <<<"$out"; check "wait finds an event already logged" $?
+S wait pr-merged '#99' -w 2 >/dev/null; rc=$?; [ $rc = 75 ]; check "wait times out (exit $rc)" $?
+( sleep 1.5; S --as a event pr-merged '#99 merged' ) & out=$(S wait pr-merged '#99' -w 10); rc=$?; wait
+[ $rc = 0 ] && grep -q '#99 merged' <<<"$out"; check "wait wakes on a later event" $?
+
+# claims
+cd "$T" && git init -q repo && cd repo || exit 1
+S --as a claim --branch ba web/src docs/x.md >/dev/null; rc=$?; [ $rc = 0 ]; check "a claim is recorded" $?
+S --as b claim --branch bb web/src/lib >/dev/null; rc=$?; [ $rc = 3 ]; check "a child path of a claimed path clashes (exit $rc)" $?
+S --as b claim --branch bb web >/dev/null; rc=$?; [ $rc = 3 ]; check "a parent path clashes (exit $rc)" $?
+S --as b claim --branch bb web/srcs docs/y.md >/dev/null; rc=$?; [ $rc = 0 ]; check "a sibling path with the same prefix does not clash (exit $rc)" $?
+S --as c claim --branch ba other >/dev/null; rc=$?; [ $rc = 3 ]; check "the same branch clashes (exit $rc)" $?
+grep -q ' c clash ' "$D/events.log"; check "a clash is logged" $?
+S --as a release; S --as c claim --branch bc web/src >/dev/null; rc=$?; [ $rc = 0 ]; check "release frees the claims (exit $rc)" $?
+S --as c event stop finished; S --as d claim --branch bd web/src >/dev/null; rc=$?; [ $rc = 0 ]; check "a stop event frees the session's claims (exit $rc)" $?
+STATE_LIVE_CMD="echo e" S --as e claim --branch be z >/dev/null
+STATE_LIVE_CMD="echo e" S --as e claims | grep -q $'^d\t'; rc=$?; [ $rc != 0 ]; check "a claim of a session that is not live is dropped" $?
+S --as f claim --branch bf zz >/dev/null
+( sleep 1.5; S --as f release ) & S --as g claim --wait -w 10 --branch bg zz >/dev/null; rc=$?; wait
+[ $rc = 0 ]; check "claim --wait goes through after the release (exit $rc)" $?
+exit $fail
