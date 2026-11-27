@@ -15,7 +15,9 @@
 # when it is 0 or `context_window.current_usage` is null: the figure comes
 # from the last answer's token counts, so a session whose last answer is
 # gone (right after a compaction, or at its start) reads 0 while the
-# window is not empty, and a missing figure is better than a wrong one.
+# window is not empty, and a missing figure is better than a wrong one
+# (Claude Code's status-line documentation: `current_usage` is null, or all
+# zeros after /compact, until the next API call; treat both as empty).
 # Needs jq.
 #
 # It also saves that JSON, with the time it was written, to
