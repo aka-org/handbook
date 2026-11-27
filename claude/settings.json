@@ -34,6 +34,16 @@
             "command": "~/repos/handbook/tools/tmux-mark.sh off"
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/repos/handbook/tools/status-time.py",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PreToolUse": [
