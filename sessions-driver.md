@@ -16,7 +16,10 @@ nothing but the driver. A round:
    waiting section was never cleared, by name only) and `sessions.sh
    --list <project dir>` (who runs).
 2. Stop a session that has met its "Done when" (and close it, if
-   temporary) or reached its budget: `sessions.sh --stop NAME <project
+   temporary) or reached its budget; when the owner means to merge its
+   pull request at once, leave it running until the merge and its own
+   cleanup (worktree and branch removed), and put that in its brief;
+   housekeeping in a later brief is for pull requests that wait: `sessions.sh --stop NAME <project
    dir>`, which waits for the session to exit.
 3. Ask the owner before starting any session; on their yes, start it, one
    at a time: `sessions.sh --detach <project

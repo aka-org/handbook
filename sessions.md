@@ -14,6 +14,9 @@ the launcher and the rights machinery are in
   update.
 - **Stopped**: the session isn't running and can run again. The driver
   stops a session at its budget or at "Done when", and never mid-unit.
+  A session whose pull request the owner merges right away isn't stopped
+  at "PR open": it stays until the merge, removes its worktree and branch
+  (the owner approves the prompts), tells the driver and then stops.
 - **Closed**: a temporary session whose brief's "Done when" is met. It
   never runs again. Its status file's first line ends in `-- closed`,
   and its last update says why. The launcher gives it no window. Its
