@@ -3,14 +3,18 @@ Model: <opus | sonnet | haiku -- optional; else the role's>
 
 You're session `<name>` (`claude -n <name>`; status `<notes>/status/<name>.md`, worktree `../<repo>-<name>`): <one line on what it delivers> in <repos>.
 
-Read first: the project's context page, its CLAUDE.md in full, the plan's
-"<phase>" and each backlog item named below, quoted before you start. Work
-in a new worktree off `main`; first check that `main` still works (the
-area's check, or a quick look at a page). Keep your status file (template
-`status.md`) current after each step: the driver reads it and collects
-"Waiting on the user".
-If a command is blocked, message the driver at once with the command and
-the reason (auto mode refuses without a prompt or a window mark).
+Read first: the handbook's `sessions.md` and the area pages these units
+touch (<writing / git / operations / measuring / planning / ui>); the
+project's context page, its CLAUDE.md in full, the plan's "<phase>" and each
+backlog item named below, quoted before you start. Work in a new worktree
+off `main`; first check that `main` still works (the area's check, or a
+quick look at a page). Keep your status file (the handbook's
+`templates/status.md`) current after each step: the driver reads it and
+collects "Waiting on the user".
+**Message the driver** (SendMessage to `driver`) when a unit ends, when you
+wait on the owner, when you stop, and at once if a command is blocked
+(command + reason). Each message says done (commit, checks), waiting (on
+whom, for what) or next (what, when).
 
 **Budget:** about <N>% of the week. The driver stops the session (`sessions.sh
 --stop`) at its budget or when "Done when" is met, whichever comes first;
@@ -36,6 +40,12 @@ Quoted, each with where it is recorded (the design reference, the plan, a
 decision file). Raise any step that conflicts with one before
 building it.
 - "<decision text>" -- <where>
+
+## Housekeeping
+Small jobs the driver collected, done first, each after the owner's
+approval prompt (sessions.md, "A session's work"); leave the section out
+when empty.
+- <`git worktree remove ../<repo>-<x>` and `git branch -D <x>` -- shipped in #<n>>
 
 ## Units
 1. **<unit>** (backlog `## <section>`, "<item's own wording>"): what to do,
