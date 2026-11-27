@@ -9,9 +9,9 @@
 # name for the brief, the status file, the worktree, the window and the
 # session). Each project gets its own tmux session; `Ctrl-b s` switches
 # between them. Run from a WSL shell; running it again re-attaches and
-# reopens any window that was closed. A new tmux session also gets a window
-# named `store`, which serves the owner's reading store (STORE_DIR) on
-# 127.0.0.1:STORE_PORT (tools/store-server.sh).
+# reopens any window that was closed. Every run also opens a window named
+# `store`, when the tmux session has none, which serves the owner's reading
+# store (STORE_DIR) on 127.0.0.1:STORE_PORT (tools/store-server.sh).
 #
 # <project dir> is the project's main checkout or any worktree of it; the
 # notes are read from the main checkout's notes/.
@@ -31,7 +31,10 @@
 #   - A retired session -- its status file's first line ends in
 #     "-- closed" (`notes/status/<name>.md`) -- gets no window and is never
 #     resumed, even when named; its brief stays in notes/ until the phase
-#     close archives it.
+#     close archives it. The sessions named `driver` and `ops` are
+#     never retired (sessions.md: they are stopped, not closed): a
+#     "-- closed" line in their status file is reported as a mistake to
+#     fix and otherwise ignored.
 # NAME... limits the run to those sessions. A window holding only such a
 # note is replaced in place on the next run, so the session starts once it
 # can; when the run happens inside that very window, its replacement comes
@@ -283,7 +286,17 @@ role_settings() {
   fi
 }
 
-retired() { head -1 "$MAIN/notes/status/$1.md" 2>/dev/null | grep -qiE -- '-- *closed *$'; }
+says_closed() { head -1 "$MAIN/notes/status/$1.md" 2>/dev/null | grep -qiE -- '-- *closed *$'; }
+# Retired: the status file says closed and the session is a temporary one.
+# The sessions named driver (standing) and ops (on demand) are only ever
+# stopped; a temporary session may still carry `Role: ops` and be closed.
+retired() {
+  says_closed "$1" || return 1
+  case "$1" in
+    driver|ops) say "$1: notes/status/$1.md's first line says closed, but the $1 session is stopped, never closed: remove '-- closed' from that line (sessions.md)" >&2; return 1 ;;
+  esac
+  return 0
+}
 
 SELF_WINDOW=$( [ -n "${TMUX_PANE:-}" ] && tmux display-message -p -t "$TMUX_PANE" '#{session_name}:#{window_id}' 2>/dev/null)
 
@@ -331,9 +344,12 @@ fi
 # --- the tmux session
 if ! tmux has-session -t "$TMUX_SESSION" 2>/dev/null; then
   run tmux new-session -d -s "$TMUX_SESSION" -n _ -c "$MAIN"
-  # The store's web server (tools/store-server.sh) gets a window of its own,
-  # never a claude session and not counted by the cap; it exits at once when
-  # another project's window already serves the port.
+fi
+# The store's web server (tools/store-server.sh) gets a window of its own,
+# opened on every run that finds none (the owner may have closed it), never
+# a claude session and not counted by the cap; the server exits at once when
+# another project's window already serves the port, and the window stays.
+if ! tmux list-windows -t "$TMUX_SESSION" -F '#W' 2>/dev/null | grep -qx store; then
   run tmux new-window -d -t "$TMUX_SESSION" -n store -c "$MAIN" "$HERE/store-server.sh; exec bash"
 fi
 
