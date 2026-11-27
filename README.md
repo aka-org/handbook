@@ -15,7 +15,9 @@ the user-level `~/.claude/CLAUDE.md`:
 @~/repos/handbook/CLAUDE.md
 ```
 
-`CLAUDE.md` here is the index; it imports each topic file. The checkout at
+`CLAUDE.md` is the core every session loads, about 800 words; it imports
+nothing. The area pages beside it are read when their area is worked: its
+table says which page, before what. The checkout at
 `~/repos/handbook` stays on `main` (work happens in a worktree), since the
 import reads whatever that checkout holds. Cloud sessions and GitHub
 Actions don't read `~/.claude`: one that needs the handbook clones it in
@@ -47,14 +49,14 @@ it.
 
 | File | What it holds |
 |---|---|
-| [CLAUDE.md](CLAUDE.md) | the index, imported by `~/.claude/CLAUDE.md` |
+| [CLAUDE.md](CLAUDE.md) | the core, imported by `~/.claude/CLAUDE.md`, and the table of area pages |
 | [writing.md](writing.md) | comments and docstrings; data provenance; data files |
 | [git.md](git.md) | commits, pull requests, releases, branches and worktrees, dependencies, ignore patterns |
 | [operations.md](operations.md) | runbooks (the convention and template), expected events, secrets, infrastructure changes, runtime upgrades |
 | [measuring.md](measuring.md) | thresholds, static checks, clean environments, similar cases, kept verification tools, checking before claiming, explaining, heavy work |
 | [planning.md](planning.md) | the backlog, memories, judging a feature, skills, phases, plans, review output |
 | [ui.md](ui.md) | charts, sorting, notes, phone layouts |
-| [sessions.md](sessions.md) | parallel sessions, the part every session reads: roles, names, briefs, status files |
+| [sessions.md](sessions.md) | parallel sessions, the part every launched session reads: roles, names, briefs, status files |
 | [sessions-driver.md](sessions-driver.md) | the driver's round, the launcher, who is waiting, rights per role (not imported; the driver's brief names it) |
 | [repos.md](repos.md) | the repositories in `~/repos`: what each is, its project, active or not (not imported: read when needed) |
 | [templates/](templates/) | a session's brief and status file |
