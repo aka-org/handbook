@@ -1,4 +1,43 @@
-# Working with the owner
+# Measuring and checking
+
+## Thresholds and cutoffs
+
+When working in an area, check every cutoff, threshold or fixed weight it
+uses and say which kind it is: **fitted** on real data (a measured gap, a
+percentile checked against named cases), a **stated definition** (chosen on
+purpose, its effect measured), or **arbitrary** (a hand-picked number with
+nothing behind it). Fix or measure an arbitrary one when it's in scope;
+otherwise record it in the backlog under its component.
+
+## Static analysis after a change
+
+Run a static checker (pyflakes for Python, the type checker for the
+frontend) over every file a change touched before calling it done, not just
+a syntax check: it catches an import left behind after the code using it
+moved, a name that no longer exists after a rename.
+
+## Testing from a clean environment
+
+A development machine's data directory can carry leftovers from earlier
+runs, which hide a bug where one step assumes another's output already
+exists. Verify a pipeline or job change against a genuinely fresh
+environment -- an emptied data directory or, better, the real container
+image against a disposable storage prefix -- not only a rerun on a machine
+with prior output cached.
+
+## Fixes reach every similar case
+
+When a bug or miscalibration is fixed in one signal, check or function,
+scan the structurally similar ones nearby for the same pattern (the same
+unweighted presence test, the same missing floor, the same unhandled edge)
+before calling the fix finished.
+
+## Verification tooling stays
+
+A script written to check or debug something that could be needed again is
+generalised slightly (arguments, not hard-coded paths) and kept in the
+repository's matching tool directory with a README entry, not left in a
+scratchpad. Look there before writing a new one.
 
 ## Check, don't assume
 
@@ -38,26 +77,6 @@ language: for each, the mechanism in one sentence, a concrete example from
 the real data, the proposal and its trade-off, any statistical term
 defined the first time. Fewer numbers with their meaning over many numbers
 without it.
-
-## Plans
-
-When a plan is drafted in plan mode, its content is narrated in the reply
--- phases, key decisions, reasoning -- before asking for approval; the
-approval prompt is not a substitute for reading it.
-
-## Output
-
-When asked to write or show data "somewhere" for review (a rendered table,
-a comparison), default to a local file, not a published page; publish one
-only when asked.
-
-Review material for the owner to read and decide on (options, a measurement
-review, a prompt) is Markdown in the project's notes, plus a rendered HTML
-copy placed where the owner reads it and opened, because raw Markdown in
-the notes directory is hard to read and the notes are never committed. The
-folder, the renderer and how to open it on this machine are in
-`workstation.md` ("Review files"). Re-render after every edit; send
-screenshots only when asked or when a visual choice needs them.
 
 ## Heavy work
 

@@ -68,3 +68,13 @@ Before adding a dependency, look up its current release on the registry
 (`npm view <pkg> version time`, `pip index versions <pkg>`) and pin that;
 benchmarks and checks run on that version. A version held back on purpose
 gets a Dependabot ignore rule with a comment saying why and when it lifts.
+
+## Ignore patterns
+
+A bare directory name in `.gitignore` (`data/`, no leading slash) matches
+that name at every depth. In a repository with two directories of one name
+that differ in purpose (a regenerated `data/` and a hand-written
+`engine/data/`), the pattern silently excludes the tracked one, which then
+sits uncommitted and unbacked-up. Anchor a pattern meant for one place
+(`/data/`), and when a name repeats check `git ls-files <dir>` and
+`git check-ignore -v` for each directory of that name.
