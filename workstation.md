@@ -64,12 +64,13 @@ The owner's reading files and the notes archive are one store on Linux,
 (`NOTES_ARCHIVE_DIR`, derived from it) and `<STORE_DIR>/<project>/<phase>/`
 the rendered reviews of a phase (`phaseR/`); never Downloads, never the
 Windows side. `tools/store-server.sh` serves the store on `127.0.0.1:STORE_PORT`
-(8765), started by the launcher in a tmux window named `store`. The markdown is
-rendered with `marked` in a `node:26-alpine` container (the Python `markdown`
-package isn't installed here), with a light and dark stylesheet and the
-tables extension, into the phase's folder, and opened in the Windows browser
-with `/mnt/c/Windows/System32/cmd.exe /c start http://localhost:8765/<project>/<phase>/<name>.html`
-(`cmd.exe` is not on `PATH`; use the configured port). `tools/store-move.sh
+(8765), in a tmux window named `store` that every launcher run opens when it
+is missing. `tools/render-review.sh FILE.md PROJECT PHASE --open` renders a
+review file into the phase's folder and opens it in the Windows browser: the
+Markdown goes through `marked` (pinned) in a `node:26-alpine` container (the
+Python `markdown` package isn't installed here), with a light and dark
+stylesheet and tables, and `cmd.exe` is called by its full path
+(`/mnt/c/Windows/System32/cmd.exe`, not on `PATH`). `tools/store-move.sh
 PROJECT` copies an older archive and review folder into this layout (a dry
 run until `--apply`; it leaves the originals).
 
