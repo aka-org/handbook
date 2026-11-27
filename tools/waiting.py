@@ -21,8 +21,11 @@ A closed session (the file's first line ends in `-- closed`) that still has a
 worktree (`<repo>-<name>`, beside the main checkout, from `git worktree
 list`) is flagged under "Closed, worktree remains": its work is done, so
 the worktree is to be removed once its branch has shipped (git.md,
-"Branches and worktrees"). A closed session's own waiting section is listed
-like any other.
+"Branches and worktrees"). A closed session's own waiting section is not
+listed: a closed session never runs again, so what it left there is either
+done or was carried into the driver's notes when it closed. Its name is
+listed on one line, "Closed, still saying something waits", so a status
+file whose waiting section was never cleared is seen and can be cleaned up.
 
 Reads: notes/status/*.md, `git worktree list`. Writes: nothing.
 """
@@ -73,23 +76,30 @@ def main(argv: list[str]) -> int:
     worktrees = subprocess.run(["git", "-C", str(main_dir), "worktree", "list", "--porcelain"],
                                capture_output=True, text=True).stdout
     trees = {Path(ln.split(" ", 1)[1]).name for ln in worktrees.splitlines() if ln.startswith("worktree ")}
-    now, idle, leftovers = time.time(), [], []
+    now, idle, leftovers, stale, waiting = time.time(), [], [], [], 0
     for f in files:
         name, text = f.stem, f.read_text()
         closed = bool(re.search(r"--\s*closed\s*$", text.splitlines()[0] if text else ""))
         if closed and f"{main_dir.name}-{name}" in trees:
             leftovers.append(f"{name}: closed, worktree ../{main_dir.name}-{name} remains")
         lines = section(text)
+        if closed:
+            if lines:
+                stale.append(name)
+            continue
         if not lines:
             idle.append(name)
             continue
+        waiting += 1
         when = datetime.fromtimestamp(f.stat().st_mtime, ZoneInfo("Europe/Athens")).strftime("%F %R %Z")
-        print(f"== {name}{' (closed)' if closed else ''} -- file updated {when} ({age(now - f.stat().st_mtime)} ago)")
+        print(f"== {name} -- file updated {when} ({age(now - f.stat().st_mtime)} ago)")
         print("\n".join(lines) + "\n")
-    if not idle and not leftovers and not any(section(f.read_text()) for f in files):
-        print("no status files with anything waiting")
+    if not waiting:
+        print("no open session has anything waiting")
     if idle:
         print("Nothing waiting: " + ", ".join(idle))
+    if stale:
+        print("Closed, still saying something waits (not listed): " + ", ".join(stale))
     if leftovers:
         print("\nClosed, worktree remains:\n" + "\n".join(f"- {x}" for x in leftovers))
     return 0
