@@ -16,7 +16,13 @@ the launcher and the rights machinery are in
   stops a session at its budget or at "Done when", and never mid-unit.
   A session whose pull request the owner merges right away isn't stopped
   at "PR open": it stays until the merge, removes its worktree and branch
-  (the owner approves the prompts), tells the driver and then stops.
+  (the owner approves the prompts), tells the driver and then stops. It
+  watches for the merge itself, with a bounded wait of its own: a
+  Monitor until-loop on `gh pr view <n> --json state -q .state`, about
+  60 s per check, up to about 2 hours. On `MERGED` it cleans up and tells
+  the driver; on time-out it tells the driver and carries on. The driver
+  can't see a merge, and a session that waits on it needs no one to say
+  so.
 - **Closed**: a temporary session whose brief's "Done when" is met. It
   never runs again. Its status file's first line ends in `-- closed`,
   and its last update says why. The launcher gives it no window. Its
