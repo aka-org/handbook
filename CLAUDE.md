@@ -88,7 +88,8 @@ beside it (the handbook checkout, `HANDBOOK_DIR`, by default
   meaning.
 - **Times** for the owner are local time with its zone, read from
   `date '+%F %R %Z'`, never typed. A status file's time is checked by a
-  hook.
+  hook. A usage figure is read from `tools/usage.sh` in the same turn,
+  never estimated or carried from an earlier reading.
 - **A session started from a brief messages the driver** when a unit
   ends, when it waits on the owner, when it stops, and at once when a
   command is blocked ([sessions.md](sessions.md)). A finished turn alone
