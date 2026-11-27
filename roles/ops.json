@@ -1,11 +1,12 @@
 {
-  "$comment": "The ops session (releases, deploy watches, standing duties; started on demand), passed by tools/sessions.sh with --settings: a worker that may also ask for production writes and --apply; pushes its branches and opens pull requests; never merges, tags, approves a build or pushes main.",
+  "$comment": "The ops session (releases, deploy watches, standing duties; started on demand), passed by tools/sessions.sh with --settings: a worker that may also ask for production writes and --apply; pushes its branches and opens pull requests; never merges, tags, approves a build, pushes main or applies the owner's Claude settings; asked before a worktree removal, a branch deletion or a --force-with-lease push (rebasing a closed session's branch).",
   "permissions": {
     "deny": [
       "Bash(gcloud builds approve*)",
       "Bash(gh * merge *)",
       "Bash(gh pr merge*)",
-      "Bash(gh release*)"
+      "Bash(gh release*)",
+      "Bash(*claude-settings.sh*--apply*)"
     ],
     "ask": [
       "Bash(gcloud * add*)",
@@ -66,7 +67,12 @@
       "Bash(kubectl {verb} *{ctx}*)",
       "Bash(helm *{ctx}*)",
       "Bash(skaffold *{ctx}*)",
-      "Bash({path}* --apply*)"
+      "Bash({path}* --apply*)",
+      "Bash({git} worktree remove*)",
+      "Bash({git} branch -D*)",
+      "Bash({git} branch -d*)",
+      "Bash({git} branch --delete*)",
+      "Bash({git} push*--force-with-lease*)"
     ],
     "allow": [
       "Bash({push_tool} *)"
