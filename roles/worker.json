@@ -1,5 +1,5 @@
 {
-  "$comment": "A worker session (<phase>-<topic>, adhoc-<topic>), passed by tools/sessions.sh with --settings: edits, tests and commits in its worktree, pushes its own branch and opens its pull request with the push tool, reads production; no merge, tag, push of main, force push or production write. Rules match the command's text: they prevent mistakes, not misuse (sessions.md, 'Rights per role').",
+  "$comment": "A worker session (<phase>-<topic>, adhoc-<topic>), passed by tools/sessions.sh with --settings: edits, tests and commits in its worktree, pushes its own branch and opens its pull request with the push tool, reads production; no merge, tag, push of main, force push or production write; removing a worktree or deleting a branch (the next session's housekeeping) is asked. Rules match the command's text: they prevent mistakes, not misuse (sessions.md, 'Rights per role').",
   "permissions": {
     "deny": [
       "Bash(gcloud * add*)",
@@ -83,6 +83,12 @@
     "allow": [
       "Bash({git} push*)",
       "Bash({push_tool} open *)"
+    ],
+    "ask": [
+      "Bash({git} worktree remove*)",
+      "Bash({git} branch -D*)",
+      "Bash({git} branch -d*)",
+      "Bash({git} branch --delete*)"
     ]
   }
 }
