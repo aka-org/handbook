@@ -21,7 +21,7 @@ whom, for what) or next (what, when).
 the session itself stops at <N+Y>% of the week and reports what is left.
 
 ## Ships as
-- PR(s): <one PR for everything below / which units go in which PR, and why>
+- PR(s): <one branch and one PR for every unit that ships in the same window, a commit per unit; a separate PR only for work that ships at a different time, and why>
 - Releases: <yes, with its own Release X.Y.Z commit last / no (docs, CI) /
   batched with <other PR or session>>
 - Shared with other sessions: <files or branches another session also
