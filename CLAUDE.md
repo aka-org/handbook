@@ -89,6 +89,10 @@ beside it (the handbook checkout, `HANDBOOK_DIR`, by default
 - **Times** for the owner are local time with its zone, read from
   `date '+%F %R %Z'`, never typed. A status file's time is checked by a
   hook.
+- **A session started from a brief messages the driver** when a unit
+  ends, when it waits on the owner, when it stops, and at once when a
+  command is blocked ([sessions.md](sessions.md)). A finished turn alone
+  reaches nobody.
 - **"Done"** names the commit and the checks that passed on it. "Done
   when" means checked end to end.
 - **Plans**: in plan mode, narrate the plan (phases, decisions, reasons)

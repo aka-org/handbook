@@ -1,17 +1,20 @@
 # Sessions: the driver, the launcher and the rights machinery
 
 For the driver's session (its brief names this page) and anyone changing
-the launcher or the role files. Not imported into every session: the short
-part every session reads is [sessions.md](sessions.md).
+the launcher or the role files. Every launched session reads
+[sessions.md](sessions.md); this page is the rest.
 
 ## The driver's round
 
 The driver starts and stops the sessions by need; the owner starts
 nothing but the driver. A round:
 
-1. Read every status file through `tools/waiting.py <project dir>` (the
-   owner's questions, session ages, closed sessions whose worktree
-   remains) and `sessions.sh --list <project dir>` (who runs).
+1. Read the sessions' messages (each unit end, wait, stop or blocked
+   command arrives as one), then every status file through
+   `tools/waiting.py <project dir>` (the open sessions' questions, oldest
+   first; closed sessions whose worktree remains; closed sessions whose
+   waiting section was never cleared, by name only) and `sessions.sh
+   --list <project dir>` (who runs).
 2. Stop a session that has met its "Done when" (and close it, if
    temporary) or reached its budget: `sessions.sh --stop NAME <project
    dir>`, which waits for the session to exit.
@@ -21,7 +24,27 @@ nothing but the driver. A round:
    conversation. At most `MAX_SESSIONS` (default 2) sessions besides the
    driver run at once; the launcher refuses a third, so a new one waits
    for a stop.
-4. Write what waits on the owner, and the next briefs, into the notes.
+   Small mechanical jobs (removing a shipped worktree and its branch,
+   rebasing a closed session's branch) never get a session of their own:
+   put them in the "Housekeeping" section of the next brief that starts
+   anyway, or give them to `ops`.
+4. Write what waits on the owner, and the next briefs, into the notes. A
+   brief names up front what ships together and what only the owner can
+   do. Then reply to the owner in this shape, in this order, leaving out
+   an empty part, every item numbered so the owner can answer "1b, 3 yes":
+   1. **Decisions open**: per decision, the question in one line, the
+      options with the recommended one marked, one or two lines on each
+      (what it costs, what it risks), the deadline if any.
+   2. **For your attention**: what changed the picture -- a problem
+      found, a risk, a deadline, something a session did.
+   3. **Next actions**: numbered steps, who does each (the owner only
+      where no role can), with the exact command where the owner runs
+      one.
+   4. **State**: one line -- sessions running, usage, what waits on whom.
+
+   When a handbook pull request has merged since the last reply, name
+   the rule it changed, with its link: running sessions get it at their
+   next start.
 
 These three launcher forms (`--detach`, `--stop`, `--list`) are the only
 ones the driver's role allows; the driver never stops or restarts itself
@@ -35,9 +58,10 @@ window per brief in its `notes/`: a session that has a conversation is
 resumed (`claude -r <id>`), a new one is started on its brief with an ID
 the launcher chooses (`claude --session-id <uuid> -n <name>`) and records
 (`~/.local/state/<project>/sessions.tsv`), so the record is always right.
-A new tmux session also opens a window named `store`, which serves the
-owner's reading store on loopback (`tools/store-server.sh`; never a claude
-session, not counted by the cap). Running it again re-attaches and
+Every run also opens a window named `store` when the tmux session has
+none, which serves the owner's reading store on loopback
+(`tools/store-server.sh`; never a claude session, not counted by the
+cap). Running it again re-attaches and
 reopens any closed window. A session
 already running outside tmux is never started a second time. It brings
 the handbook's checkout up to date first (only when clean and on `main`).
@@ -48,7 +72,9 @@ the handbook's checkout up to date first (only when clean and on `main`).
   into its window, waits for the claude process to end and then closes
   the window (a session stuck on a prompt is left running and said so).
   `--list <project dir>` shows every recorded session as running,
-  stopped or closed, with its window. A start or resume of a session
+  stopped or closed, with its window. The sessions named `driver` and
+  `ops` are never closed: a `-- closed` line in their status file is
+  reported as a mistake and ignored. A start or resume of a session
   other than the driver is refused while `MAX_SESSIONS` such sessions
   are running (live claude processes, not windows; `MAX_SESSIONS` in
   `~/.config/aka-org/config.env`, default 2).
@@ -83,12 +109,18 @@ the handbook's checkout up to date first (only when clean and on `main`).
   ([tools/tmux-mark.sh](tools/tmux-mark.sh), run by the `Notification`
   hook; the `UserPromptSubmit` and `PostToolUse` hooks clear it, in
   [claude/settings.json](claude/settings.json)). A finished turn or a
-  report doesn't mark a window: it reaches the owner through the driver.
+  report doesn't mark a window: the session messages the driver
+  (sessions.md, "Telling the driver"), and the driver tells the owner.
 - **The owner's list**: [tools/waiting.py](tools/waiting.py) `<project dir>`
-  merges every status file's "Waiting on the user" section into one list,
+  merges the open sessions' "Waiting on the user" sections into one list,
   a block per session with the file's age, the oldest first, and flags
-  closed sessions whose worktree remains. The driver runs it instead of
-  reading each file.
+  closed sessions whose worktree remains. A closed session's waiting
+  section is left out (it never runs again); its name is listed when the
+  section was never cleared. The driver runs it instead of reading each
+  file.
+- **Times**: `tools/status-time.py`, a hook after every Edit or Write of a
+  status file, tells the session when its Updated line is more than 15
+  minutes off the clock or lacks the zone.
 - **The status line** of every session: its name, the model, the context
   used, the subscription's 5-hour and weekly usage
   ([tools/statusline.sh](tools/statusline.sh)); `tools/usage.sh` lists
@@ -106,8 +138,13 @@ rules say what needs no prompt. A worker edits, tests and commits in its
 worktree, pushes its own branch (`git push`, never `main`, never `--force`
 other than `--force-with-lease`, never tags) and opens its pull request
 with the push tool's `open`; it doesn't merge or write to production.
-`ops` is asked before any production write or `--apply`; the driver runs the launcher's `--detach`, `--stop` and `--list` and edits
-only the notes. Nobody merges -- the owner does. These rules prevent
+`ops` is asked before any production write or `--apply`, and is never
+allowed `tools/claude-settings.sh --apply` (the owner's settings). Both
+are asked before `git worktree remove` and `git branch -d/-D`, so
+housekeeping is a prompt the owner approves, not a command the owner
+types; `ops` is also asked before a `--force-with-lease` push, for
+rebasing a closed session's branch. The driver runs the launcher's
+`--detach`, `--stop` and `--list` and edits only the notes. Nobody merges -- the owner does. These rules prevent
 mistakes, not misuse: every session runs as the same user with the same
 keys, and a rule matches the command's text, not every way of running the
 same program.
