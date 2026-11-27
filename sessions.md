@@ -69,7 +69,12 @@ one) all carry the same name.
    a page.
 4. **Work unit by unit.** After each step, update the status file. The
    driver reads status files, never transcripts.
-5. **Design talk happens in your window**, with the owner. The driver
+5. **A unit that changes pages ends with the owner's look**
+   ([ui.md](ui.md)): before any push or PR, serve it on loopback, message
+   the driver the URL, the pages to look at and the screenshots' place in
+   the store, and wait for the owner's OK. The owner judges a page by
+   seeing it, and a pull request is too late.
+6. **Design talk happens in your window**, with the owner. The driver
    doesn't relay design.
 
 ## Telling the driver
