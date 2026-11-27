@@ -37,3 +37,8 @@
   cells, fewer decimals, secondary columns folded into a compact line
   under the name. A sideways-scrolling wrapper isn't a fix; nothing
   scrolls inside a panel.
+- **The owner sees a page change running before any push or PR.** Serve
+  it locally on loopback (the dev server, or a rendered draft) and show
+  the owner the pages to look at, with screenshots in the store; push
+  only after their OK. A page is judged by looking at it, and a pull
+  request is too late to find that it reads wrong.
