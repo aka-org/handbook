@@ -11,10 +11,11 @@ off `main`; first check that `main` still works (the area's check, or a
 quick look at a page). Keep your status file (the handbook's
 `templates/status.md`) current after each step: the driver reads it and
 collects "Waiting on the user".
-**Message the driver** (SendMessage to `driver`) when a unit ends, when you
-wait on the owner, when you stop, and at once if a command is blocked
-(command + reason). Each message says done (commit, checks), waiting (on
-whom, for what) or next (what, when).
+**Record state, don't message** (sessions.md, "Recording state"): status file
+after each unit; `tools/state.sh event` for a merge, a release, your stop, a
+blocked command (command + reason) or a clash; `state.sh claim` at the start
+of a unit; heavy jobs through `state.sh slot run heavy --`. Ask the owner in
+your window. <Units that wait on another session: `state.sh wait <kind> <detail>`.>
 
 **Budget:** about <N>% of the week. The driver stops the session (`sessions.sh
 --stop`) at its budget or when "Done when" is met, whichever comes first;
