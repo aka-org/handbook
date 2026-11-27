@@ -60,3 +60,14 @@ offered only as an explicit alternative, with its gain.
 Production is read-only for a session unless the owner says otherwise; an
 `exec` into a production pod, a deploy, or anything that costs money is
 asked first.
+
+## Runtime upgrades
+
+The runtimes the images run (Python, Node) and their base images are
+upgraded on purpose, never by a dependency batch: evaluated once a year,
+and at the latest 12 months before the running version's end of life. An
+upgrade is its own piece of work on a branch, with the images built and the
+outputs shown identical under the old and new runtime, as for an engine
+change. A library whose new version needs a newer runtime waits for it
+(Dependabot's config holds it back, with a comment saying why). Each
+project keeps its runtimes' dates and its upgrade runbook.

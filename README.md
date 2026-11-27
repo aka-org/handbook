@@ -48,11 +48,11 @@ it.
 | File | What it holds |
 |---|---|
 | [CLAUDE.md](CLAUDE.md) | the index, imported by `~/.claude/CLAUDE.md` |
-| [docs-style.md](docs-style.md) | comments and docstrings; data provenance; data files |
-| [git.md](git.md) | commits, pull requests, releases, branches and worktrees, dependencies |
-| [operations.md](operations.md) | runbooks (the convention and template), secrets, infrastructure changes |
-| [practice.md](practice.md) | the backlog, thresholds, static checks, testing from a clean environment, runtime upgrades, phases |
-| [working-with-me.md](working-with-me.md) | measuring and verifying, plans and decisions, explaining, output |
+| [writing.md](writing.md) | comments and docstrings; data provenance; data files |
+| [git.md](git.md) | commits, pull requests, releases, branches and worktrees, dependencies, ignore patterns |
+| [operations.md](operations.md) | runbooks (the convention and template), expected events, secrets, infrastructure changes, runtime upgrades |
+| [measuring.md](measuring.md) | thresholds, static checks, clean environments, similar cases, kept verification tools, checking before claiming, explaining, heavy work |
+| [planning.md](planning.md) | the backlog, memories, judging a feature, skills, phases, plans, review output |
 | [ui.md](ui.md) | charts, sorting, notes, phone layouts |
 | [sessions.md](sessions.md) | parallel sessions, the part every session reads: roles, names, briefs, status files |
 | [sessions-driver.md](sessions-driver.md) | the driver's round, the launcher, who is waiting, rights per role (not imported; the driver's brief names it) |
