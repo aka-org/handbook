@@ -33,6 +33,12 @@
     request until it is ready.
   - Before opening one, check whether an open pull request of yours
     should take the commit instead.
+- **One session, one branch.** A session's units that ship in the same
+  window go on one branch and one pull request, a commit per unit. A fix
+  to an open pull request goes onto its branch. A session never opens two
+  pull requests that touch the same files (the changelog, say): they
+  conflict, and the second costs a rebase round. Separate pull requests
+  only for work that ships at different times.
 - **A move is its own commit.** Moving text or code and rewriting it are
   separate commits, so the rewrite reviews alone.
 - **Title**: what it delivers, at most 70 characters, with `(X.Y.Z)` at
