@@ -1,90 +1,71 @@
 # Measuring and checking
 
+The core rules (measure before claiming, look up settled decisions, a fix
+reaches every similar case, plain-language explaining) are in
+`CLAUDE.md`. This page holds their detail.
+
+## Before a measurement
+
+- **Check the agreed design in full first.** Before measuring a design
+  agreed with the owner, check the implementation item by item against
+  the agreement: every layer, every constraint, every score. Fix the gaps
+  first.
+  - Write the agreed spec as a checklist in the script's docstring.
+  - A quick partial run is labelled a *rough probe* and says what it
+    leaves out. Its numbers are never reported as verdicts.
+- **A change to a computation that regenerates published output is shaped
+  on a small sample**: a few completions, a subset of jobs run directly.
+  Run the full regeneration once, when the approach is settled. Each full
+  run rewrites real shared state, which costs far more than its compute.
+- **A pipeline or job change is tested from a clean environment**: an
+  emptied data directory or, better, the real container image against a
+  disposable storage prefix. A rerun on a machine with earlier output
+  hides a step that assumes another step's output already exists.
+
 ## Thresholds and cutoffs
 
-When working in an area, check every cutoff, threshold or fixed weight it
-uses and say which kind it is: **fitted** on real data (a measured gap, a
-percentile checked against named cases), a **stated definition** (chosen on
-purpose, its effect measured), or **arbitrary** (a hand-picked number with
-nothing behind it). Fix or measure an arbitrary one when it's in scope;
-otherwise record it in the backlog under its component.
+- **Classify every cutoff, threshold or fixed weight in the area you work
+  in**:
+  - **fitted**: on real data (a measured gap, a percentile checked
+    against named cases);
+  - **stated definition**: chosen on purpose, its effect measured;
+  - **arbitrary**: a hand-picked number with nothing behind it.
+- **Fix or measure an arbitrary one** when it is in scope. Otherwise
+  record it in the backlog under its component.
 
-## Static analysis after a change
+## Checks
 
-Run a static checker (pyflakes for Python, the type checker for the
-frontend) over every file a change touched before calling it done, not just
-a syntax check: it catches an import left behind after the code using it
-moved, a name that no longer exists after a rename.
+- **Static checker, not just a syntax check**, on every touched file:
+  pyflakes for Python, the type checker for the frontend. It catches an
+  import left behind after a move, or a name gone after a rename.
+- **A fix reaches every similar case**: look for the same unweighted
+  presence test, the same missing floor, the same unhandled edge.
+- **Keep a verification script that could be needed again.** Generalise
+  it slightly (arguments, not hard-coded paths) and keep it in the
+  repository's tool directory with a README entry, not in a scratchpad.
+  Look there before writing a new one.
 
-## Testing from a clean environment
+## Judging input
 
-A development machine's data directory can carry leftovers from earlier
-runs, which hide a bug where one step assumes another's output already
-exists. Verify a pipeline or job change against a genuinely fresh
-environment -- an emptied data directory or, better, the real container
-image against a disposable storage prefix -- not only a rerun on a machine
-with prior output cached.
-
-## Fixes reach every similar case
-
-When a bug or miscalibration is fixed in one signal, check or function,
-scan the structurally similar ones nearby for the same pattern (the same
-unweighted presence test, the same missing floor, the same unhandled edge)
-before calling the fix finished.
-
-## Verification tooling stays
-
-A script written to check or debug something that could be needed again is
-generalised slightly (arguments, not hard-coded paths) and kept in the
-repository's matching tool directory with a README entry, not left in a
-scratchpad. Look there before writing a new one.
-
-## Check, don't assume
-
-- **Measure before claiming.** Before stating how expensive an operation
-  is, how it scales, or what properties a computed dataset has
-  (uniqueness, overlap, redundancy), run a real measurement or count
-  against the actual code or data. "Is that based on data, or an
-  assumption?" should always have the answer "data".
-- **Measure the agreed design in full.** Before running a measurement of a
-  design agreed with the owner, check the implementation item by item
-  against what was agreed (every layer, every constraint, every score) and
-  fix the gaps first. A quick partial run is labelled a rough probe that
-  says what it leaves out; its numbers are never reported as verdicts.
-  Writing the agreed spec as a checklist in the script's docstring helps.
-- **Advice from other models is checked**, not adopted: against what the
+- **Advice from other models is checked, not adopted**: against what the
   project's data can support, against its measurements, against community
-  sources for domain terms. Illustrative numbers in such answers are
-  placeholders, never values to adopt. Say plainly which parts hold up,
-  which are wrong and which are unverified.
-- **Settled decisions are looked up before answering a design question**:
-  the project's design principles, the plan's "decided with the user"
-  parts, the backlog, earlier session transcripts. Quote the earlier
-  decision and say whether the current code or proposal matches it.
-- **A plan step whose wording conflicts with a measurement** is raised
-  before it is built, not implemented literally: if the measurement
-  supports a stronger form (a default rather than an option), say so and
-  ask.
-- **Reviews are complete when handed over**: an area review reads the main
-  module end to end, runs every existing check for the area, reads every
-  user-facing sentence, the API's readers of its output and every
-  constant, and lists first what was swept and what wasn't.
+  sources for domain terms.
+  - Illustrative numbers in such answers are placeholders, never values
+    to adopt.
+  - Say plainly which parts hold up, which are wrong and which are
+    unverified.
+- **A plan step that a measurement contradicts is raised before it is
+  built.** If the measurement supports a stronger form (a default rather
+  than an option), say so and ask.
+- **Settled decisions** are found in the project's design principles, the
+  plan's "decided with the owner" parts, the backlog, and earlier session
+  transcripts.
 
-## Explaining
+## Reviews
 
-Measurement findings and sign-off questions are explained in plain
-language: for each, the mechanism in one sentence, a concrete example from
-the real data, the proposal and its trade-off, any statistical term
-defined the first time. Fewer numbers with their meaning over many numbers
-without it.
-
-## Heavy work
-
-- **An algorithm change is iterated on a small sample.** While a change to
-  a computation that regenerates published output is being shaped, test it
-  on a small, local, representative sample (a few completions, a subset of
-  jobs run directly) and run the full regeneration once, when the approach
-  is settled: each full run rewrites real shared state, which costs far
-  more than its compute.
-- **Heavy local jobs run one at a time**, after checking free memory
-  (`workstation.md`, "Memory").
+- **A review is complete when handed over.** An area review:
+  - reads the main module end to end;
+  - runs every existing check for the area;
+  - reads every user-facing sentence, the API's readers of its output,
+    and every constant;
+  - lists first what was swept and what wasn't.
