@@ -30,7 +30,7 @@ newest=""; newest_t=0
 for f in "${files[@]}"; do
   t=$(jq -r '.written_at // 0' "$f"); [ $((now - t)) -gt 86400 ] && continue
   name=$(basename "$f" .json)
-  ctx=$(jq -r '.context_window.used_percentage // empty' "$f")
+  ctx=$(jq -r 'select(.context_window.current_usage != null and .context_window.used_percentage != 0) | .context_window.used_percentage // empty' "$f")
   printf '%-22s %8s  %s\n' "$name" "${ctx:+$(printf '%.0f%%' "$ctx")}" "$(ago "$t")"
   if [ "$t" -gt "$newest_t" ] && jq -e '.rate_limits' "$f" >/dev/null 2>&1; then newest=$f; newest_t=$t; fi
 done
