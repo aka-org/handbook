@@ -88,9 +88,7 @@
       "Bash({git} push*--all*)",
       "Bash({git} push*--delete*)",
       "Bash({git} push* -d *)",
-      "Bash({git} push* +*)",
-      "Bash({git} tag *)",
-      "Bash(git tag)"
+      "Bash({git} push* +*)"
     ]
   }
 }

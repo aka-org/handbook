@@ -43,7 +43,8 @@ A brief's `Role:` line picks the rights; the role files hold them
   sessions. It writes only the notes. A decision that changes the
   backlog, the plan or the docs becomes a docs pull request by a worker or
   `ops`.
-- **No role** merges, pushes `main`, tags, force-pushes without
+- **No role** merges, pushes `main`, creates or deletes tags (listing
+  them is allowed), force-pushes without
   `--force-with-lease`, approves a build, or writes the owner's settings
   (`~/.claude/settings.json`, `~/.config/aka-org/`). The owner does these.
 

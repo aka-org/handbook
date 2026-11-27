@@ -136,13 +136,16 @@ production context; a project without them gets the base rules), whose
 deny and ask rules take away what the role mustn't do and whose allow
 rules say what needs no prompt. A worker edits, tests and commits in its
 worktree, pushes its own branch (`git push`, never `main`, never `--force`
-other than `--force-with-lease`, never tags) and opens its pull request
+other than `--force-with-lease`, never creating or deleting tags; listing
+them is allowed to every role) and opens its pull request
 with the push tool's `open`; it doesn't merge or write to production.
 `ops` is asked before any production write or `--apply`, and is never
 allowed `tools/claude-settings.sh --apply` (the owner's settings). Both
 are asked before `git worktree remove` and `git branch -d/-D`, so
 housekeeping is a prompt the owner approves, not a command the owner
-types; `ops` is also asked before a `--force-with-lease` push, for
+types; a worker's `--apply` is denied outright, so a unit that ends in one (a
+project's workstation installer, say `ops/checks/install.sh --apply`) is
+given to `ops`: the driver writes `Role: ops` in that brief; `ops` is also asked before a `--force-with-lease` push, for
 rebasing a closed session's branch. The driver runs the launcher's
 `--detach`, `--stop` and `--list` and edits only the notes. Nobody merges -- the owner does. These rules prevent
 mistakes, not misuse: every session runs as the same user with the same

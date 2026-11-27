@@ -56,8 +56,7 @@
       "Edit({repo}/{edit_path})",
       "Bash({path}* --apply*)",
       "Bash({git} commit*)",
-      "Bash({git} push*)",
-      "Bash({git} tag*)"
+      "Bash({git} push*)"
     ]
   }
 }
