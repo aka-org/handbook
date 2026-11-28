@@ -11,7 +11,9 @@
 - **No history in code.** None of: "this used to be X", "a prior version
   did", before/after comparisons, "this session", "today", "the user
   asked". Durable history goes in the design doc's "Alternatives not
-  adopted" section.
+  adopted" section. The commit check blocks an added code line saying
+  "this session" or "the user asked" (`history-ok` on a line that quotes
+  the words on purpose) and warns on "used to <verb>" and "previously".
 - **Cite where a fact was verified, never when or by whom.**
   - Good: "confirmed against the published data".
   - Bad: "verified this session", "the user confirmed this".

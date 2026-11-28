@@ -9,6 +9,9 @@ reasons on stderr, which the session reads -- when the commit would break a rule
 - a staged shell script (`*.sh`, or a file whose first line is a bash/sh
   shebang) fails `shellcheck` -- or `bash -n` when shellcheck isn't
   installed, which the message then says;
+- a staged `*.py` file fails `pyflakes` (an unused import, an undefined
+  name), run on its staged content with the repository's own `.venv` python
+  when it has one, else `python3`;
 - a staged `*.json` file is not valid JSON (`jq empty`);
 - a staged `*.tf` / `*.tfvars` file is not formatted (`terraform fmt
   -check`), when the repository has any;
@@ -18,7 +21,13 @@ reasons on stderr, which the session reads -- when the commit would break a rule
   files) reports a case that differs. Only in a repository that has the
   script (the handbook);
 - `gitleaks` finds a possible secret in the staged changes (skipped with a
-  note when it isn't installed).
+  note when it isn't installed);
+- an added line of code says "this session" or "the user/owner asked, said,
+  confirmed, wanted, decided": history in a comment (writing.md, "No
+  history in code"). Lines saying "used to <verb>" or "previously" only
+  warn (stderr, the commit goes through): about half of them are not
+  history. A line carrying `history-ok` is skipped; markdown and this
+  script's own files are not read.
 
 Staged content is what is checked (with `git commit -a`, the working tree's
 for tracked files). Any other command passes untouched, after one JSON
@@ -45,6 +54,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 
 SUBJECT = re.compile(r"^(Release \d+\.\d+\.\d+|[a-z0-9][a-z0-9/_.-]*(, ?[a-z0-9][a-z0-9/_.-]*)*: \S.*)$")
 SUBJECT_MAX = 72
@@ -150,6 +160,72 @@ def check_shell(repo: str, files: list[str], all_staged: bool) -> str | None:
     return None
 
 
+def python_for(repo: str) -> str:
+    """The repository's own virtualenv python (the main checkout's, from a
+    worktree), where its pyflakes and packages are, else python3."""
+    common = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+    for root in (repo, os.path.dirname(common)):
+        p = os.path.join(root, ".venv", "bin", "python")
+        if os.path.exists(p):
+            return p
+    return "python3"
+
+
+def check_pyflakes(repo: str, files: list[str], all_staged: bool) -> str | None:
+    py = [f for f in files if f.endswith(".py") and os.path.exists(os.path.join(repo, f))]
+    if not py:
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        for f in py:
+            dest = os.path.join(tmp, f)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, "w") as fh:
+                fh.write(staged_text(repo, f, all_staged))
+        out = subprocess.run([python_for(repo), "-m", "pyflakes", *py], cwd=tmp, capture_output=True, text=True)
+    if out.returncode:
+        return ("pyflakes found problems in a staged Python file; fix them (an unused import, an undefined name), "
+                "`git add` and commit again (measuring.md, Static checks):\n" + (out.stdout + out.stderr).strip())
+    return None
+
+
+HISTORY_BLOCK = re.compile(r"\b(this session|the (user|owner) (asked|said|confirmed|wanted|decided))\b", re.I)
+HISTORY_WARN = re.compile(r"\bused to [a-z]|\bpreviously\b", re.I)
+CODE_EXT = (".py", ".sh", ".js", ".ts", ".svelte", ".tf", ".tfvars", ".yaml", ".yml")
+
+
+def added_code_lines(repo: str, all_staged: bool) -> list[tuple[str, str]]:
+    """(file, text) of every line the commit adds to a code file."""
+    diff = git(repo, "diff", *(["HEAD"] if all_staged else ["--cached"]), "-U0", "--diff-filter=ACMR")
+    out, path = [], ""
+    for line in diff.splitlines():
+        if line.startswith("+++ "):
+            path = line[6:] if line.startswith("+++ b/") else ""
+        elif line.startswith("+") and path.endswith(CODE_EXT) and "commit-check" not in path:
+            out.append((path, line[1:]))
+    return out
+
+
+def check_history(repo: str, all_staged: bool) -> str | None:
+    """Blocks "this session" / "the user asked" wording in added code lines;
+    warns (stderr only) about "used to <verb>" and "previously"."""
+    block, warn = [], []
+    for path, text in added_code_lines(repo, all_staged):
+        if "history-ok" in text:
+            continue
+        if HISTORY_BLOCK.search(text):
+            block.append(f"{path}: {text.strip()[:120]}")
+        elif HISTORY_WARN.search(text):
+            warn.append(f"{path}: {text.strip()[:120]}")
+    if warn:
+        print("commit check: these added lines may be history, which comments don't carry "
+              "(writing.md, \"No history in code\"); the commit goes through:\n  " + "\n  ".join(warn[:10]), file=sys.stderr)
+    if block:
+        return ("An added line names this session or what the user asked: history belongs in the commit message, "
+                "not in code (writing.md, \"No history in code\"). Reword it as what and why, `git add` and commit "
+                "again; add `history-ok` to a line that quotes the words on purpose:\n" + "\n".join(block[:10]))
+    return None
+
+
 def check_json(repo: str, files: list[str], all_staged: bool) -> str | None:
     js = [f for f in files if f.endswith(".json") and os.path.exists(os.path.join(repo, f))]
     if not js:
@@ -242,7 +318,7 @@ def main() -> int:
         elif len(subj) > SUBJECT_MAX:
             problems.append(f"Subject is {len(subj)} characters; the limit is {SUBJECT_MAX}. Shorten it to "
                             "`area: what changed` and move the detail into the body, wrapped at 72 (git.md, Commits).")
-    for msg in (check_shell(repo, files, all_staged), check_json(repo, files, all_staged), check_terraform(repo, files), check_roles(repo, files),
+    for msg in (check_shell(repo, files, all_staged), check_pyflakes(repo, files, all_staged), check_history(repo, all_staged), check_json(repo, files, all_staged), check_terraform(repo, files), check_roles(repo, files),
                 check_secrets(repo, all_staged)):
         if msg:
             problems.append(msg)
