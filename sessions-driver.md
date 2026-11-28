@@ -125,6 +125,8 @@ the handbook's checkout up to date first (only when clean and on `main`).
 - **The window list**: a session that needs a choice in its own window --
   a permission prompt, a question dialog, an MCP server asking for input --
   has its tmux window marked `!`, drawn white on red by `~/.tmux.conf`
+  (a question as it opens, by a `PreToolUse` hook on AskUserQuestion; a
+  permission prompt after about 6 s)
   ([tools/tmux-mark.sh](tools/tmux-mark.sh), run by the `Notification`
   hook; the `UserPromptSubmit` and `PostToolUse` hooks clear it, in
   [claude/settings.json](claude/settings.json)). A finished turn or a

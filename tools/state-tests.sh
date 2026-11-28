@@ -73,6 +73,16 @@ S watch -w 2 >/dev/null; rc=$?; [ $rc = 75 ]; check "watch ignores events alread
 ( sleep 1; S --as a event note 'n1' ) & out=$(S watch -w 10 note); rc=$?; wait
 [ $rc = 0 ] && grep -q ' note n1$' <<<"$out"; check "watch takes the kinds to wait for" $?
 
+# a repository job runs only as on origin/main
+R=$T/jobrepo; git init -q -b main "$R" && printf '#!/bin/sh\necho ran\n' > "$R/job.sh" && chmod +x "$R/job.sh"
+git -C "$R" add job.sh && git -C "$R" -c user.email=t@t -c user.name=t commit -q -m j && git -C "$R" update-ref refs/remotes/origin/main HEAD
+out=$(cd "$R" && S slot run heavy -- ./job.sh 2>&1); [ "$out" = ran ]; check "a repository job as on origin/main runs" $?
+echo 'echo injected' >> "$R/job.sh"
+(cd "$R" && S slot run heavy -- ./job.sh >/dev/null 2>&1); rc=$?; [ $rc = 2 ]; check "a job changed from origin/main is refused (exit $rc)" $?
+mkdir -p "$R/sub" && printf '#!/bin/sh\necho new\n' > "$R/sub/new.sh" && chmod +x "$R/sub/new.sh"
+(cd "$R" && S slot run heavy -- sub/new.sh >/dev/null 2>&1); rc=$?; [ $rc = 2 ]; check "an uncommitted repository job is refused (exit $rc)" $?
+(cd "$R" && S slot run heavy -- bash job.sh >/dev/null 2>&1); rc=$?; [ $rc = 0 ]; check "a changed copy run as bash PATH goes through (exit $rc)" $?
+
 # claims
 cd "$T" && git init -q repo && cd repo || exit 1
 S --as a claim --branch ba web/src docs/x.md >/dev/null; rc=$?; [ $rc = 0 ]; check "a claim is recorded" $?

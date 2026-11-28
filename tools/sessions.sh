@@ -327,6 +327,10 @@ role_settings() {
   fi
 }
 
+# What a fresh start's first prompt adds per role: the driver arms its watch
+# first (sessions-driver.md, "The driver's round", step 1), a rule a fresh
+# driver has missed when it only read it.
+first_extra() { [ "$1" = driver ] && printf ' First, start tools/state.sh watch as a background Bash command, and start it again after each event.'; }
 says_closed() { head -1 "$MAIN/notes/status/$1.md" 2>/dev/null | grep -qiE -- '-- *closed *$'; }
 # Retired: the status file says closed and the session is a temporary one.
 # The sessions named driver (standing) and ops (on demand) are only ever
@@ -464,7 +468,7 @@ for name in "${names[@]}"; do
     record "$name" "$id"
     say "$name: starting fresh $id ($role, $model)"
     note=0
-    cmd="$claude_cmd --session-id '$id' 'Read notes/next_agent_brief_$name.md and notes/status/$name.md, and continue.'; exec bash"
+    cmd="$claude_cmd --session-id '$id' 'Read notes/next_agent_brief_$name.md and notes/status/$name.md, and continue.$(first_extra "$role")'; exec bash"
   elif [ -n "$id" ] && [ -e "$PROJECTS/$id.jsonl" ]; then
     pid=$(live_pid "$id")
     if [ -n "$pid" ]; then
@@ -484,7 +488,7 @@ for name in "${names[@]}"; do
     record "$name" "$id"
     say "$name: starting $id ($role, $model)"
     note=0
-    cmd="$claude_cmd --session-id '$id' 'Read notes/next_agent_brief_$name.md and start.'; exec bash"
+    cmd="$claude_cmd --session-id '$id' 'Read notes/next_agent_brief_$name.md and start.$(first_extra "$role")'; exec bash"
   else
     say "$name: no conversation yet; start it with $START $name"
     cmd="echo 'No conversation yet. Start it: $START $name'; exec bash"

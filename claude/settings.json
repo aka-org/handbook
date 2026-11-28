@@ -48,6 +48,15 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/repos/handbook/tools/tmux-mark.sh on"
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {
