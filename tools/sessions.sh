@@ -1,7 +1,8 @@
 #!/bin/bash
-# tools/sessions.sh [--dry-run] [--detach] [--fresh NAME] <project dir> [NAME...]
-# tools/sessions.sh --stop NAME <project dir>
-# tools/sessions.sh --list <project dir>
+# tools/sessions.sh [--dry-run] [--detach] [--fresh NAME] <project> [NAME...]
+# tools/sessions.sh --stop NAME [<project>]
+# tools/sessions.sh --list [<project>]
+# tools/sessions.sh --help
 #
 # Opens a project's Claude Code sessions in one tmux session named after
 # the project (the basename of its main checkout: ~/repos/pokechamps ->
@@ -13,8 +14,14 @@
 # `store`, when the tmux session has none, which serves the owner's reading
 # store (STORE_DIR) on 127.0.0.1:STORE_PORT (tools/store-server.sh).
 #
-# <project dir> is the project's main checkout or any worktree of it; the
-# notes are read from the main checkout's notes/.
+# <project> is the project's main checkout or any worktree of it, or the
+# project's name (a directory under REPOS_DIR); the notes are read from the
+# main checkout's notes/. When it is left out, or is a directory that is no
+# project (`cs` passes the current directory), the project is the one whose
+# notes/ hold a brief for the NAME given (it must be exactly one), else the
+# only project under REPOS_DIR with briefs; otherwise the projects are listed
+# and nothing starts. A first NAME that is a project's name, after a
+# directory that is no project, is taken as the project (`cs pokechamps`).
 #
 # Which sessions: one per brief in notes/ (`next_agent_brief_<name>.md`).
 #   - A session with a conversation is resumed (`claude -r <id>`). Its id
@@ -61,10 +68,11 @@
 # starts `claude --session-id <new id>` on the brief (first prompt "Read
 # the brief and your status file, and continue") and records the new id in
 # place of the old one, so later runs resume the fresh conversation. It
-# works only when the session is not running (a live process with the
-# recorded id, or one running in this tmux session's window, is refused
-# with a message and nothing changes); a window that only holds the shell
-# of an ended session is replaced. The old transcript stays on disk.
+# works on a session that is not running; a running one (a live process
+# with the recorded id) is first stopped as --stop does, after a yes typed
+# at the terminal; without a terminal (another session's tool call) it is
+# refused with a message and nothing changes. A window that only holds the
+# shell of an ended session is replaced. The old transcript stays on disk.
 # NAME is the only session the run touches.
 #
 # --stop NAME ends a running session cleanly: `/exit` is typed into its
@@ -104,6 +112,9 @@
 # Writes: the record <STATE_DIR>/<project>/sessions.tsv (name, session id), the tmux
 # session, ~/repos/handbook (fast-forward only; not on --list or --stop).
 set -u
+if [ "${1:-}" = --help ] || [ "${1:-}" = -h ]; then
+  sed -n '2,/^set -u/{/^set -u/d;s/^# \{0,1\}//;p}' "$0"; exit 0
+fi
 DRY=false; ATTACH=true; DIR=""; names=(); FRESH=""; STOP=""; LIST=false
 while [ $# -gt 0 ]; do
   a=$1; shift
@@ -117,15 +128,39 @@ while [ $# -gt 0 ]; do
     *) if [ -z "$DIR" ]; then DIR=$a; else names+=("$a"); fi ;;
   esac
 done
-[ -n "$DIR" ] || { echo "usage: $0 [--dry-run] [--detach] [--fresh NAME] <project dir> [NAME...] | --stop NAME <project dir> | --list <project dir>" >&2; exit 2; }
 [ -z "$FRESH" ] || names=("$FRESH")
 [ -z "$STOP" ] || names=("$STOP")
-MAIN=$(dirname "$(git -C "$DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")
-[ -d "$MAIN/notes" ] || { echo "no notes/ in the main checkout of $DIR ($MAIN)" >&2; exit 2; }
-PROJECT=$(basename "$MAIN")
-TMUX_SESSION=$PROJECT
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/config.sh"
+main_of() { local m; m=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && m=$(dirname "$m") && [ -d "$m/notes" ] && echo "$m"; }
+MAIN=""
+if [ -n "$DIR" ] && [ -d "$DIR" ]; then MAIN=$(main_of "$DIR")
+elif [ -n "$DIR" ] && [ -d "$REPOS_DIR/$DIR" ]; then MAIN=$(main_of "$REPOS_DIR/$DIR")
+elif [ -n "$DIR" ]; then echo "no project or directory '$DIR' (projects are directories under $REPOS_DIR)" >&2; exit 2
+fi
+if [ -z "$MAIN" ] && [ ${#names[@]} -gt 0 ] && [ -z "$FRESH$STOP" ] && [ -d "$REPOS_DIR/${names[0]}" ]; then
+  # `cs pokechamps` from outside a project: cs passes "." and then the name.
+  MAIN=$(main_of "$REPOS_DIR/${names[0]}") && names=("${names[@]:1}")
+fi
+if [ -z "$MAIN" ]; then
+  # The project from a session name, else the only project with briefs.
+  pick=() all_p=()
+  for d in "$REPOS_DIR"/*/; do
+    m=$(main_of "$d") || continue; [ "$m" = "${d%/}" ] || continue
+    ls "$m"/notes/next_agent_brief_*.md >/dev/null 2>&1 || continue
+    all_p+=("$m")
+    [ ${#names[@]} -gt 0 ] && [ -e "$m/notes/next_agent_brief_${names[0]}.md" ] && pick+=("$m")
+  done
+  if [ ${#names[@]} -gt 0 ] && [ ${#pick[@]} -eq 1 ]; then MAIN=${pick[0]}
+  elif [ ${#names[@]} -eq 0 ] && [ ${#all_p[@]} -eq 1 ]; then MAIN=${all_p[0]}
+  else
+    echo "which project?${names[0]:+ (a brief for ${names[0]} is in ${#pick[@]} of them)} Give one of:" >&2
+    for m in "${all_p[@]}"; do echo "  $(basename "$m")  ($m)" >&2; done
+    echo "usage: $0 --help" >&2; exit 2
+  fi
+fi
+PROJECT=$(basename "$MAIN")
+TMUX_SESSION=$PROJECT
 STATE="$STATE_DIR/$PROJECT/sessions.tsv"
 PROJECTS="$HOME/.claude/projects/$(echo "$MAIN" | sed 's#[/.]#-#g')"
 HANDBOOK=$HANDBOOK_DIR
@@ -391,8 +426,15 @@ for name in "${names[@]}"; do
   [ -n "$id" ] || { id=$(adopt "$name"); [ -n "$id" ] && record "$name" "$id"; }
   if [ "$name" = "$FRESH" ]; then
     pid=""; [ -n "$id" ] && pid=$(live_pid "$id")
+    if [ -n "$pid" ] && ! $DRY && [ -t 0 ]; then
+      read -r -p "$name: is running (pid $pid). Stop it and start it fresh? [y/N] " yes
+      case "$yes" in
+        y|Y|yes) "$HERE/sessions.sh" --stop "$name" "$MAIN" || exit 1; pid=$(live_pid "$id") ;;
+        *) say "$name: left running"; exit 1 ;;
+      esac
+    fi
     if [ -n "$pid" ]; then
-      say "$name: is running (pid $pid); not restarted. End it first, then run --fresh again."
+      say "$name: is running (pid $pid); not restarted. Stop it first ($HERE/sessions.sh --stop $name $MAIN), then run --fresh again."
       exit 1
     fi
     cap_ok "$name" || continue
