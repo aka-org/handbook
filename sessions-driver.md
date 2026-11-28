@@ -207,8 +207,20 @@ What costs the plan's usage, measured on this workstation's transcripts
 - **Every model call re-reads the session's whole context**, and a call is
   each tool step, not each prompt: a session's context grows from ~45k at a
   fresh start to 300k+ after a few hundred steps (the status line's `ctx`).
-- **A pause over an hour** loses the cache: the next call re-sends the
-  whole context (43 of 44 such calls in a week). Under an hour costs nothing.
+- **A pause over an hour** loses the cache: the next call writes the
+  whole context again (measured 28 Nov over every transcript: after a
+  30-59 min pause the median call wrote 0% of a 50k+ context afresh; after
+  more than 61 min, 78%; over 94 resumes the median was 84%). A cache write
+  is priced at twice fresh input and a read at a tenth, so resuming a 349k
+  context cold costs about 650k input-equivalent tokens, some 19 warm turns,
+  while a fresh start re-reads about 41k. Hence:
+  - **start a session right before it is used**, the driver too, not at the
+    start of the day;
+  - **a large idle context is restarted fresh, not resumed** (`--fresh`):
+    past an hour idle, a resume of anything over about 100k costs more than
+    a fresh start and its re-reading of the brief and status file;
+  - **stop the driver** while the owner works with a single session for a
+    while; restart it fresh when coordination resumes.
 - **Change requests in one batch.** Each request is a call at the
   session's full context. Give the details in the brief or on a mock
   before the build; when reviewing, write the notes into one file and send
