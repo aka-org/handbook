@@ -152,6 +152,32 @@ the push tool) is read by our scripts and is not a Claude Code layer.
 | `tools/workstation-check.sh` | verify the files and tools the setup needs (`workstation.md` lists each, with its owner, mode and how to recreate it) |
 | a repository's `ops/` | operational scripts: read-only unless given `--apply`, safe to run twice; `research/` holds measurement tools apart |
 
+## Skills
+
+A skill is a packaged procedure a session loads when its task matches (its
+one-line description is in every session's first call, so an unused one
+costs tokens each time). "Who starts it": *session* means the model may start
+it on its own; *owner* means only a line the owner types does.
+
+| Skill | Purpose | Who starts it | Where it lives |
+|---|---|---|---|
+| `/code-review` | review the diff or a pull request for bugs, at an effort level | session or owner (`ultra`, the cloud review, owner only) | Claude Code, built in |
+| `/simplify` | clean-up pass on the changed code (reuse, simpler forms); no bug hunt | session or owner | Claude Code, built in |
+| `/steward` | watch an open pull request for CI failures, conflicts and review comments, up to 7 days, a turn each | owner only | Claude Code, built in |
+| `/ship` | commit, push, open the pull request, review it, then `/steward` | owner only | Claude Code, built in |
+| `/loop`, `/schedule` | repeat a prompt in the session; cloud scheduled tasks | owner; not used here (timers do scheduled checks, "Operations") | Claude Code, built in |
+| `/security-review`, `/init`, `/run` | a security pass on the branch; a first `CLAUDE.md`; run the app | session or owner | Claude Code, built in |
+| `release` | the release commit, the pull request, then the tag, the build approval and the deploy watched | session (the owner approves the build) | the project's `.claude/skills/` |
+| `deploy-watch` | read-only watch of production after a deploy | session | the project's `.claude/skills/` |
+| `version-run` | a release that bumps a version key, the job run on it, its before/after read | session | the project's `.claude/skills/` |
+| `phase-close` | every note of a phase checked against the docs and archived; the next brief | session | the project's `.claude/skills/` |
+| `page-check` | the pages on a local cluster with the real images, in a browser at two widths | session | the project's `.claude/skills/` |
+| office files, browser and computer use, calendar and mail (nine plugin skills) | not used here | off: `skillOverrides` in the handbook's `claude/settings.json`; a repository turns one back on in its own settings | the plugin marketplace |
+
+A procedure run more than twice becomes a skill in the repository it
+operates on ([planning.md](planning.md)). The handbook has none of its own:
+its procedures are tools (`tools/`) and pages.
+
 ## Runbooks
 
 Every operation on production is a runbook, one file in the `docs/runbooks/`
@@ -163,8 +189,9 @@ repository or Terraform state. ([operations.md](operations.md))
 ## Parallelism and coordination
 
 *Claude Code's own:* sub-agents (a session starts helpers and reads their
-reports; each helper starts cold, so use few), background shell commands and
-monitors (a session waits without spending turns), worktrees, named sessions
+reports; each helper starts cold, so use few), background shell commands (a
+session waits without spending turns; a Monitor ends within 30 minutes, and
+each restart is a turn), worktrees, named sessions
 (`claude -n`), `claude agents --json` (who is busy, idle, or waiting on the
 owner).
 
@@ -173,6 +200,25 @@ roles by brief), one worktree per session, the status files, `state.sh`
 (heavy slot, claims, events, waits such as "until PR #12 merges"), and the
 driver's watch (one turn per event, none between). A message to another
 session is a last resort and grants nothing.
+
+*The merge watch:* after opening its pull request a session runs
+`tools/pr-watch.sh` as a background command, which costs no turn until the
+pull request merges, closes, conflicts, or a check turns red or all green (8
+hours at most). A conflict is rebased and pushed with lease; a red required
+check is fixed; a red optional check, or anything needing a setting or a
+secret, is a question to the owner; a merge is cleaned up and the session
+stops. `/steward` does the same and handles review comments, but only the
+owner can start it ([sessions.md](sessions.md), "The merge watch").
+
+*Built-in or ours:* each piece of our own was weighed against Claude Code's.
+Agent teams run one lead with in-process teammates: one team per session, no
+resume, more tokens, and no slot for heavy jobs, so `state.sh` stays.
+`claude --worktree` covers one repository, in its own path, and background
+sessions stop after an idle hour, so the launcher stays. Desktop
+notifications don't reach a terminal under WSL or inside tmux, so the tab
+colours stay. Cloud scheduled tasks can't reach the workstation and cost a
+run each, so the timers stay. Permission modes hold for a whole session and
+managed settings for the whole machine, so the role files stay.
 
 ## Operations
 
