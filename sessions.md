@@ -94,8 +94,11 @@ After opening its pull request, a session runs
 every 60 s and costs no turn until something changes; then it prints one line
 and exits, and the session acts on the line's kind:
 
-- **`merged`**: clean up (worktree, then branch, one command each), record a
-  `pr-merged` event, and stop as the brief says.
+- **`merged`**: bring the repository's main checkout up to date (`git -C
+  <main checkout> pull --ff-only`, only when it is clean and on `main`: the
+  handbook's is what every session imports and every hook runs, a project's
+  is what its tools read), clean up (worktree, then branch, one command
+  each), record a `pr-merged` event, and stop as the brief says.
 - **`conflict`**: rebase on `origin/main`, run the checks, push with
   `--force-with-lease`, record a `clash` event naming the commit that
   collided, and start the watch again.
