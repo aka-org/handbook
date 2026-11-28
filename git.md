@@ -45,6 +45,11 @@
   the end when it releases.
 - **Body**: short lists under Summary, Changes, Checked, Deploy notes.
   After review fixes, update the body to the final state; don't append.
+- **Rebase onto `origin/main` before opening** (and again before saying a
+  pull request is mergeable): other sessions' pull requests merge while
+  you work. Resolve the conflicts on your branch, run the checks again;
+  the owner never gets a pull request that conflicts with `main`. A
+  `pr-merged` event (`state.sh tail`) says when `main` moved.
 - **Read your own full diff** before saying a pull request is ready:
   unrelated changes, debug code, leftovers.
 - **Review findings** are marked *blocking* or *non-blocking*, so the

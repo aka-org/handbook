@@ -118,7 +118,8 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
   model turn, and runs the job when free; a session that dies frees it.
   `state.sh slot who` names the holder. The job is a checked-in script the
   project lists in its `slot_job` list (`.claude/roles/project.json`), run
-  without a prompt; never a script written for the occasion, which auto
+  without a prompt and only as it is on `origin/main` (`state.sh` refuses
+  a changed or uncommitted copy, which runs as `bash PATH`, with a prompt); never a script written for the occasion, which auto
   mode judges fresh each time and has refused.
 - **Dependencies**: a unit that needs another session's pull request or
   release waits with `state.sh wait pr-merged '#<n>'` (or `release-out`)
@@ -158,6 +159,10 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
   worktrees and, when one holds uncommitted files, asks the owner at the
   terminal or, from the driver, refuses until the session commits or the
   stop says `--dirty-ok`. The files stay in the worktree either way.
+- **The status line shows the context in tokens**: what every model call
+  (each tool step, not each prompt) reads again. At 250k (`FRESH_CONTEXT_K`)
+  it adds `fresh?`: finish the unit and start fresh rather than continue;
+  `tools/usage.sh` lists every session's figure.
 - **Resume a stopped session only within about an hour of its stop, and
   for the same unit.** Otherwise start it fresh (`--fresh`) from its brief
   and status file. A resumed session after the cache has expired re-reads

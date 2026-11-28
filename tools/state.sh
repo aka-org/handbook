@@ -4,7 +4,9 @@
 # usage: state.sh [-p PROJECT] [--as SESSION] COMMAND ...
 #   slot run NAME [-w SECS] -- CMD...   run CMD holding the slot NAME; waits
 #                                       in the kernel while another holds it
-#                                       (exit 75 after SECS), no polling
+#                                       (exit 75 after SECS), no polling. A
+#                                       CMD that is a repository-relative
+#                                       script must match origin/main
 #   slot who [NAME]                     who holds the slot (NAME default heavy)
 #   event KIND [DETAIL...]              append a line to the event log; KIND is
 #                                       pr-merged, release-out, blocked-command,
@@ -98,6 +100,17 @@ case "$cmd" in
         if [ "${1:-}" = -w ]; then wait_args=(-w "$2"); shift 2; fi
         [ "${1:-}" = -- ] && shift
         [ $# -gt 0 ] || die "slot run: no command"
+        # A job named by its repository path runs only as reviewed: the
+        # role rules let a project's slot_job scripts through unprompted,
+        # so a copy changed from origin/main (or not committed) is refused
+        # here; run a changed one as `bash PATH` (which prompts).
+        if [ -f "$1" ] && [ "${1#/}" = "$1" ] && git ls-files --error-unmatch -- "$1" >/dev/null 2>&1; then
+          if ! git diff --quiet origin/main -- "$1" 2>/dev/null; then
+            die "slot run: $1 differs from origin/main; a reviewed job runs as merged; git fetch if it was just merged (a changed copy: bash $1)"
+          fi
+        elif [ -f "$1" ] && [ "${1#/}" = "$1" ] && [ "${1#*/}" != "$1" ] && git rev-parse --git-dir >/dev/null 2>&1; then
+          die "slot run: $1 is not committed; a reviewed job runs as merged (an uncommitted one: bash $1)"
+        fi
         lock=$D/slots/$name.lock; owner=$D/slots/$name.owner
         # -o: the command's own children never inherit the lock
         # shellcheck disable=SC2016  # the script is for the inner bash
