@@ -148,7 +148,6 @@
   {"role": "driver", "tool": "Bash", "input": "{launcher} --stop ops ~/repos/proj && rm -rf notes", "expect": "prompt"},
   {"role": "driver", "tool": "Bash", "input": "bash {launcher} --list ~/repos/proj", "expect": "prompt"},
   {"role": "worker", "tool": "Bash", "input": "{launcher} --list ~/repos/proj", "expect": "prompt"},
-  {"role": "worker", "tool": "Bash", "input": "{launcher} --stop ops ~/repos/proj", "expect": "prompt"},
   {"role": "ops", "tool": "Bash", "input": "{launcher} --detach ~/repos/proj adhoc-x", "expect": "prompt"},
   {"role": "worker", "tool": "Bash", "input": "git worktree remove ../proj-adhoc-x", "expect": "ask"},
   {"role": "worker", "tool": "Bash", "input": "git -C ~/repos/proj worktree remove ../proj-adhoc-x", "expect": "ask"},
@@ -237,5 +236,13 @@
   {"role": "worker", "tool": "Bash", "input": "{state} slot run heavy -- research/page_check.sh --hold 3600", "expect": "allow", "fixture": true},
   {"role": "worker", "tool": "Bash", "input": "{state} slot run heavy -- /tmp/claude-1000/x/job.sh", "expect": "prompt"},
   {"role": "worker", "tool": "Bash", "input": "{state} slot run heavy -- research/page_check.sh; rm -rf web", "expect": "prompt", "fixture": true},
-  {"role": "worker", "tool": "Bash", "input": "{state} --as x slot run heavy -- research/page_check.sh", "expect": "prompt"}
+  {"role": "worker", "tool": "Bash", "input": "{state} --as x slot run heavy -- research/page_check.sh", "expect": "prompt"},
+  {"role": "worker", "tool": "Bash", "input": "{launcher} --stop ops ~/repos/proj", "expect": "deny"},
+  {"role": "worker", "tool": "Bash", "input": "{launcher} ~/repos/proj --stop R-x", "expect": "deny"},
+  {"role": "worker", "tool": "Bash", "input": "bash {launcher} --stop R-x", "expect": "deny"},
+  {"role": "worker", "tool": "Bash", "input": "{launcher} --detach ~/repos/proj adhoc-x", "expect": "deny"},
+  {"role": "worker", "tool": "Bash", "input": "{launcher} --detach --fresh adhoc-x ~/repos/proj", "expect": "deny"},
+  {"role": "worker", "tool": "Bash", "input": "{launcher} --dry-run --stop R-x ~/repos/proj", "expect": "deny"},
+  {"role": "worker", "tool": "Bash", "input": "{launcher} --list ~/repos/proj", "expect": "prompt"},
+  {"role": "worker", "tool": "Bash", "input": "~/repos/handbook-adhoc-x/tools/sessions.sh --dry-run --stop R-x proj", "expect": "prompt"}
 ]

@@ -168,7 +168,9 @@ given to `ops`: the driver writes `Role: ops` in that brief; `ops` is also asked
 rebasing a closed session's branch. Every role records and reads the
 shared state (`state.sh` event, tail, watch, wait, claim, slot who) without a
 prompt, and runs a project's `slot_job` scripts through the heavy slot; any
-other job in the slot prompts. The driver runs the launcher's
+other job in the slot prompts. A worker is denied the launcher's
+`--stop`, `--detach` and `--fresh` in any form (`--dry-run` too: it tests a
+launcher change on its worktree's copy). The driver runs the launcher's
 `--detach`, `--stop` and `--list` and edits only the notes. Nobody merges -- the owner does. These rules prevent
 mistakes, not misuse: every session runs as the same user with the same
 keys, and a rule matches the command's text, not every way of running the
