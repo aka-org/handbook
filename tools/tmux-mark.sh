@@ -15,8 +15,17 @@
 #                         a leading "!";
 #                         Also "PreToolUse" of AskUserQuestion, so a
 #                         question is marked as it opens; a "+" becomes "!";
-#   tmux-mark.sh done  -- "Stop" (the turn ended): a leading "+", unless the
-#                         window already carries a mark;
+#   tmux-mark.sh done  -- "Stop" (the turn ended): a leading "+" (a "!"
+#                         left by a prompt the person declined becomes "+",
+#                         since no prompt waits once a turn has ended),
+#                         unless the window is the one the person is looking
+#                         at (current in an attached tmux session): they
+#                         have seen the answer. It also sets the session's
+#                         session-window-changed hook (slot [7]) to run
+#                         "seen", so the "+" goes when the person switches
+#                         to the window;
+#   tmux-mark.sh seen WINDOW -- that hook, run by tmux with the window now
+#                         current: its "+" is removed ("!" and @fresh stay);
 #   tmux-mark.sh off   -- "UserPromptSubmit" (the person typed) and
 #                         "PostToolUse" (a tool ran, so an approved prompt
 #                         is answered): the "!" or "+" is removed.
@@ -33,35 +42,45 @@
 #   @fresh set       black on pale yellow: finish the unit and start fresh
 #   "+" in the name  black on pale green: the answer is there
 #   otherwise        no style (unset)
-# A "+" that turns into "!" or is cleared by typing therefore keeps the
-# yellow while the context stays over the figure. PostToolUse runs on every
+# Red over yellow over green: a question always shows, a fresh start due
+# shows until the context falls under the figure (only a fresh start does
+# that), and a finished turn shows only when nothing else does. PostToolUse runs on every
 # tool call, so "off" costs one tmux query and changes only a marked window.
-# Outside tmux (no $TMUX_PANE) it does nothing. It reads nothing from the
-# hook's stdin, never fails the hook (always exits 0), and changes only the
+# Outside tmux (no $TMUX_PANE, and no WINDOW for "seen") it does nothing. It
+# reads nothing from the hook's stdin, never fails the hook (always exits 0), and changes only the
 # window's name, @fresh and its style.
-[ -n "${TMUX_PANE:-}" ] || exit 0
-cat >/dev/null
+if [ "${1:-}" = seen ]; then
+  T=${2:-}; [ -n "$T" ] || exit 0
+else
+  T=${TMUX_PANE:-}; [ -n "$T" ] || exit 0
+  cat >/dev/null
+fi
 FRESH_STYLE='fg=black,bg=colour229'
 DONE_STYLE='fg=black,bg=colour157'
-info=$(tmux display-message -p -t "$TMUX_PANE" '#{window_name}|#{@fresh}' 2>/dev/null) || exit 0
-name=${info%|*}; fresh=${info##*|}
+info=$(tmux display-message -p -t "$T" '#{window_name}|#{@fresh}|#{window_active}#{session_attached}|#{session_id}' 2>/dev/null) || exit 0
+IFS='|' read -r name fresh looked sid <<<"$info"
 bare=${name#[+!]}
 # Sets the window's style from its name and @fresh (the rule above).
 paint() {
   case "$1" in
-    '!'*) tmux set-window-option -u -t "$TMUX_PANE" window-status-style ;;
-    *) if [ -n "$2" ]; then tmux set-window-option -t "$TMUX_PANE" window-status-style "$FRESH_STYLE"
-       elif [ "${1#+}" != "$1" ]; then tmux set-window-option -t "$TMUX_PANE" window-status-style "$DONE_STYLE"
-       else tmux set-window-option -u -t "$TMUX_PANE" window-status-style; fi ;;
+    '!'*) tmux set-window-option -u -t "$T" window-status-style ;;
+    *) if [ -n "$2" ]; then tmux set-window-option -t "$T" window-status-style "$FRESH_STYLE"
+       elif [ "${1#+}" != "$1" ]; then tmux set-window-option -t "$T" window-status-style "$DONE_STYLE"
+       else tmux set-window-option -u -t "$T" window-status-style; fi ;;
   esac 2>/dev/null
 }
+# Renames the window to $1 (when it differs) and paints it.
+mark() { [ "$1" = "$name" ] || { tmux rename-window -t "$T" "$1"; paint "$1" "$fresh"; }; }
 case "${1:-}" in
-  on)   if [ "${name#!}" = "$name" ]; then tmux rename-window -t "$TMUX_PANE" "!$bare"; paint "!$bare" "$fresh"; fi ;;
-  done) if [ "$bare" = "$name" ]; then tmux rename-window -t "$TMUX_PANE" "+$name"; paint "+$name" "$fresh"; fi ;;
-  off)  if [ "$bare" != "$name" ]; then tmux rename-window -t "$TMUX_PANE" "$bare"; paint "$bare" "$fresh"; fi ;;
+  on)   mark "!$bare" ;;
+  done) case "$looked" in 1[1-9]*) mark "$bare" ;; *) mark "+$bare" ;; esac
+        tmux set-hook -t "$sid" 'session-window-changed[7]' \
+          "run-shell -b '$(cd "$(dirname "$0")" && pwd)/tmux-mark.sh seen #{window_id}'" ;;
+  seen) [ "${name#+}" = "$name" ] || mark "$bare" ;;
+  off)  mark "$bare" ;;
   fresh) case "${2:-}" in
-      on)  [ -n "$fresh" ] || { tmux set-window-option -t "$TMUX_PANE" @fresh 1; paint "$name" 1; } ;;
-      off) [ -z "$fresh" ] || { tmux set-window-option -u -t "$TMUX_PANE" @fresh; paint "$name" ""; } ;;
+      on)  [ -n "$fresh" ] || { tmux set-window-option -t "$T" @fresh 1; paint "$name" 1; } ;;
+      off) [ -z "$fresh" ] || { tmux set-window-option -u -t "$T" @fresh; paint "$name" ""; } ;;
     esac ;;
 esac 2>/dev/null
 exit 0

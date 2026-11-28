@@ -58,7 +58,7 @@ reasons are this table; a key added to `claude/settings.json` gets a row):
 | Key | Why |
 |---|---|
 | `statusLine` | `tools/statusline.sh`: the context in tokens and share, the plan's usage; saves each session's figures for `tools/usage.sh`; marks a session whose context reached `FRESH_CONTEXT_K` |
-| `hooks.Notification`, `hooks.PreToolUse[AskUserQuestion]`, `hooks.UserPromptSubmit`, `hooks.PostToolUse[*]`, `hooks.Stop` | `tools/tmux-mark.sh`: the window's name and colour say who waits on the owner (`!` a choice, `+` a finished turn), cleared when the owner types or a tool runs |
+| `hooks.Notification`, `hooks.PreToolUse[AskUserQuestion]`, `hooks.UserPromptSubmit`, `hooks.PostToolUse[*]`, `hooks.Stop` | `tools/tmux-mark.sh`: the window's name and colour say who waits on the owner (`!` a choice, `+` a finished turn), `!` cleared when the owner types or a tool runs, `+` also when the owner switches to the window |
 | `hooks.PostToolUse[Edit\|Write]` | `tools/status-time.py`: checks a status file's Updated line against the clock |
 | `hooks.PreToolUse[Bash]` | `tools/commit-check.py`: the commit check (subject, pyflakes, shellcheck, `jq`, `terraform fmt`) every repository's commits run through |
 | `hooks.PermissionDenied` | `tools/state.sh denied`: a denied command goes into the shared event log |

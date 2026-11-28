@@ -128,8 +128,13 @@ the handbook's checkout up to date first (only when clean and on `main`).
   question as it opens, by a `PreToolUse` hook on AskUserQuestion; a
   permission prompt after about 6 s, by the `Notification` hook). A
   session whose turn has ended -- its answer is on screen, it waits for the
-  next prompt -- is marked `+` (the `Stop` hook). Typing in the window or
-  the session's next tool call clears either mark
+  next prompt -- is marked `+` and its tab drawn pale green (the `Stop`
+  hook), unless the owner is looking at that window; switching to the
+  window clears the `+` (a tmux `session-window-changed` hook the script
+  sets). A session past the fresh-start figure has its tab drawn pale
+  yellow for as long as its context stays over it. When more than one
+  applies, red wins over yellow, yellow over green. Typing in the window
+  or the session's next tool call clears `!` and `+`
   ([tools/tmux-mark.sh](tools/tmux-mark.sh), hooks in
   [claude/settings.json](claude/settings.json)). The session also records
   what matters in its status file and the event log (sessions.md,
