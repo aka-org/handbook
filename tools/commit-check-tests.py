@@ -72,6 +72,13 @@ def main() -> int:
     case("subject too long", 'git commit -m "web: ' + "x" * 80 + '"', 2, ["limit is 72", "move the detail into the body"])
     case("shell script fails", good, 2, ["fix what it reports", "git add"],
          lambda r: stage(r, "a.sh", "#!/bin/bash\nif then\n"))
+    case("pyflakes finds an unused import", good, 2, ["pyflakes", "git add"],
+         lambda r: stage(r, "a.py", "import os\n"))
+    case("clean python passes", good, 0, (), lambda r: stage(r, "a.py", "print(1)\n"))
+    case("history in a comment is blocked", good, 2, ["No history in code", "a.py"],
+         lambda r: stage(r, "a.py", "# verified this session\nprint(1)\n"))
+    case("history-ok line passes", good, 0, (), lambda r: stage(r, "a.py", "# the user asked  history-ok\nprint(1)\n"))
+    case("used-to only warns", good, 0, ["may be history"], lambda r: stage(r, "a.py", "# used to crash\nprint(1)\n"))
     case("JSON invalid", good, 2, ["not valid JSON", "jq empty"],
          lambda r: stage(r, "a.json", "{bad"))
     case("terraform unformatted", good, 2, ["terraform fmt", "git add"],

@@ -38,6 +38,30 @@ reaches every similar case, plain-language explaining) are in
 - **Static checker, not just a syntax check**, on every touched file:
   pyflakes for Python, the type checker for the frontend. It catches an
   import left behind after a move, or a name gone after a rename.
+- **What is checked before a commit, by what the file is.** The handbook's
+  commit check (`tools/commit-check.py`, a user-level hook) runs the first
+  five rows in every repository, blocks a breach and says how to fix it; a
+  repository adds the rest in its own hook (`.claude/hooks/precommit.py`):
+
+  | The commit holds | Check | Where |
+  |---|---|---|
+  | a commit subject | `area: what changed`, at most 72 characters | handbook |
+  | `*.py` | `pyflakes` on the staged content, the repository's `.venv` python if it has one | handbook |
+  | `*.sh`, a bash/sh shebang | `shellcheck` (`bash -n` without it) | handbook |
+  | `*.json` | `jq empty` | handbook |
+  | `*.tf`, `*.tfvars` | `terraform fmt -check` | handbook |
+  | any staged change | `gitleaks` over the diff | handbook |
+  | a code line with "this session" or "the user asked" | blocked; "used to <verb>" and "previously" warn | handbook |
+  | role files, `tools/roles.py` | `tools/role-tests.py` | handbook (its own repository only) |
+  | frontend files (`web/`) | the type checker, `npm run check` | the repository: it needs `node_modules` |
+  | Helm values, deploy files | the project's values check | the repository |
+  | a notes directory | never committed | the repository |
+
+  Not covered anywhere yet: GitHub workflow YAML (`actionlint`), Dockerfiles
+  (`hadolint`), `helm lint` of a chart, Markdown links. A new language or
+  tool gets a row here and a check in the commit check, with its case in
+  `tools/commit-check-tests.py`, the first time a mistake of its kind
+  reaches a pull request.
 - **A fix reaches every similar case**: look for the same unweighted
   presence test, the same missing floor, the same unhandled edge.
 - **Keep a verification script that could be needed again.** Generalise
