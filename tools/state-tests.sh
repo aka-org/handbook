@@ -7,7 +7,9 @@
 # at once; a command's orphaned child does not keep it; `slot who` names the
 # holder; events append whole lines, reject an unknown kind and flatten
 # newlines, survive 20 concurrent writers; `wait` finds an old event, times
-# out, and wakes on a later one; claims clash on the same path, on a parent
+# out, and wakes on a later one; `event --file` reads the detail from a file;
+# `denied` logs a PermissionDenied hook's input, even unreadable input;
+# `watch` waits for a new event of its kinds only; claims clash on the same path, on a parent
 # or child path and on the same branch but not on a sibling path; a clash is
 # logged; `release` and a `stop` event free claims; a claim of a session that
 # is no longer live is dropped; `claim --wait` goes through after a release.
@@ -55,6 +57,21 @@ out=$(S wait release-out 0.11.0 -w 3); rc=$?
 S wait pr-merged '#99' -w 2 >/dev/null; rc=$?; [ $rc = 75 ]; check "wait times out (exit $rc)" $?
 ( sleep 1.5; S --as a event pr-merged '#99 merged' ) & out=$(S wait pr-merged '#99' -w 10); rc=$?; wait
 [ $rc = 0 ] && grep -q '#99 merged' <<<"$out"; check "wait wakes on a later event" $?
+
+# event --file, denied, watch
+printf 'ran x.sh --apply\nand push main' > "$T/detail"
+S --as a event blocked-command --file "$T/detail"
+tail -1 "$D/events.log" | grep -q ' a blocked-command ran x.sh --apply and push main$'; check "event --file reads the detail from the file, one line" $?
+S event note --file "$T/missing" 2>/dev/null; rc=$?; [ $rc = 2 ]; check "event --file of a missing file is refused (exit $rc)" $?
+printf '%s\n' '{"tool_name":"Bash","tool_input":{"command":"skaffold run\n  --tail"},"reason":"[Undermining Oversight]"}' | S --as h denied
+tail -1 "$D/events.log" | grep -q ' h blocked-command Bash: skaffold run --tail -- \[Undermining Oversight\]$'; check "denied logs the hook's tool, command and reason" $?
+echo 'not json' | S --as h denied; rc=$?
+[ $rc = 0 ] && tail -1 "$D/events.log" | grep -q ' h blocked-command auto mode refused'; check "denied still logs on unreadable input, exit $rc" $?
+S watch -w 2 >/dev/null; rc=$?; [ $rc = 75 ]; check "watch ignores events already logged and times out (exit $rc)" $?
+( sleep 1; S --as a event note ignored; sleep 0.5; S --as a event clash 'web vs b' ) & out=$(S watch -w 10); rc=$?; wait
+[ $rc = 0 ] && grep -q ' a clash web vs b$' <<<"$out"; check "watch wakes on the next default-kind event, not a note" $?
+( sleep 1; S --as a event note 'n1' ) & out=$(S watch -w 10 note); rc=$?; wait
+[ $rc = 0 ] && grep -q ' note n1$' <<<"$out"; check "watch takes the kinds to wait for" $?
 
 # claims
 cd "$T" && git init -q repo && cd repo || exit 1
