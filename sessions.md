@@ -39,8 +39,10 @@ A brief's `Role:` line picks the rights; the role files hold them
 ([sessions-driver.md](sessions-driver.md), "Rights per role").
 
 - **`worker`**, the default: edits, tests and commits in its worktree,
-  pushes its own branch, opens its pull request with the push tool,
-  reads production.
+  pushes its own branch (with `--force-with-lease` too, no prompt: a
+  conflict rebase, a review fix folded in), opens its pull request with the
+  push tool, reads production. The rule can't tell whose branch a push
+  goes to; another session's branch is never pushed (git.md).
 - **`ops`**: a worker that may also *ask* for production writes,
   `--apply`, removing worktrees and branches, and a `--force-with-lease`
   push of a closed session's branch. It handles releases, deploy
