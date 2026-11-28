@@ -1,5 +1,8 @@
 # Pages and charts
 
+For any web app that shows data to people: nothing here names a project.
+What a project's pages show, and its own components, are in its docs.
+
 - **Draw a chart instead of a list of numbers** for any figure compared
   with others. Use the chart that fits:
   - shares as bars;
@@ -26,7 +29,7 @@
   - Anything a page adds that another could use goes back into the kit.
   - Fix a shared pattern in the kit, so every page gets the fix.
 - **Overlapping categories get one multi-select filter.** When a filter's
-  values can hold together (a core fits several strategies), use one
+  values can hold together (an item fits several categories), use one
   control that:
   - takes several values;
   - returns what matches every one of them;
