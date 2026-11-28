@@ -25,17 +25,46 @@ its setup step.
 
 ## The workstation's settings
 
-[claude/settings.json](claude/settings.json) is the part of
-`~/.claude/settings.json` every session shares: the status line, the
-hooks (the tmux marks on a waiting window and a finished turn; they add to whatever a project's
-own settings run), the plugins, and auto mode's description of the
-environment (`autoMode.environment`: the organisation, the projects, what
-is production and what is sensitive). That text is a template: its
-`{{PLACEHOLDERS}}` are filled by `tools/automode.py` from each project's
-`ops/project.env` (production project, hosts, context, and the few
-sentences a project writes for it), so the handbook holds nothing of any
-one project. The owner's own keys (model, theme, voice) live only in their
-file.
+Claude Code reads settings from layers, highest first (its documentation,
+"Settings"): managed, the command line (`--settings`), the project's local
+file (`.claude/settings.local.json`), the project's shared file
+(`.claude/settings.json`), the user file (`~/.claude/settings.json`). The
+same key takes the value of the highest layer that sets it; list keys
+(`permissions.allow`) combine across layers; a `deny` beats an `allow` from
+any layer; `autoMode` is read from the user file only, never from a
+project's.
+
+The handbook is not one of those layers. It is the source of two things: its
+[claude/settings.json](claude/settings.json) becomes the *user* layer (the
+keys every session shares), and its `CLAUDE.md` is imported by the user's
+`CLAUDE.md`. Our files, lowest to highest:
+
+| Layer | File | Holds | Reaches |
+|---|---|---|---|
+| user | `~/.claude/settings.json` | the handbook's shared keys (below) and the owner's own (model, theme, voice) | every repository and worktree |
+| shared project | `<repo>/.claude/settings.json` (committed) | what only that repository needs: its commit-check hook; a `skillOverrides` entry `"on"` for a skill the shared settings turn off | the repository and all its worktrees |
+| project local | `<repo>/.claude/settings.local.json` (ignored by git) | what Claude Code writes there (`/skills`, "don't ask again"): a draft, promote it by pull request or drop it | **one checkout**: a worktree does not have it |
+| command line | `--settings <STATE_DIR>/<project>/roles/<role>.json` | permission rules only, built at each launch from `roles/` and the repository's `.claude/roles/project.json` | the launched session |
+
+`~/.config/aka-org/config.env` is not a Claude Code layer: our scripts read it
+(`tools/config.sh`). A repository adds to the user layer (hooks, permission
+lists) and may turn a scalar back (a skill on); it cannot widen what a role
+denies, and cannot set `autoMode`. A key that should hold in every repository
+goes in the shared settings here, not in a repository's local file.
+
+The shared settings, and why each is there (JSON has no comments, so the
+reasons are this table; a key added to `claude/settings.json` gets a row):
+
+| Key | Why |
+|---|---|
+| `statusLine` | `tools/statusline.sh`: the context in tokens and share, the plan's usage; saves each session's figures for `tools/usage.sh`; marks a session whose context reached `FRESH_CONTEXT_K` |
+| `hooks.Notification`, `hooks.PreToolUse[AskUserQuestion]`, `hooks.UserPromptSubmit`, `hooks.PostToolUse[*]`, `hooks.Stop` | `tools/tmux-mark.sh`: the window's name and colour say who waits on the owner (`!` a choice, `+` a finished turn), cleared when the owner types or a tool runs |
+| `hooks.PostToolUse[Edit\|Write]` | `tools/status-time.py`: checks a status file's Updated line against the clock |
+| `hooks.PreToolUse[Bash]` | `tools/commit-check.py`: the commit check (subject, pyflakes, shellcheck, `jq`, `terraform fmt`) every repository's commits run through |
+| `hooks.PermissionDenied` | `tools/state.sh denied`: a denied command goes into the shared event log |
+| `enabledPlugins`, `extraKnownMarketplaces` | the plugins every session has (and the ones turned off) |
+| `skillOverrides` | skills nobody here uses, switched off: each listed skill costs tokens in every session's first call and every call after it |
+| `autoMode.environment` | auto mode's description of the environment (what is production, what is sensitive, who merges); a template filled by `tools/automode.py` from each project's `ops/project.env` |
 
     tools/claude-settings.sh            # the difference, per shared key (exits 1 when they differ)
     tools/claude-settings.sh --apply    # sets the shared keys from here, after a backup
