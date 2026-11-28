@@ -74,6 +74,10 @@ def main() -> int:
          lambda r: stage(r, "a.sh", "#!/bin/bash\nif then\n"))
     case("pyflakes finds an unused import", good, 2, ["pyflakes", "git add"],
          lambda r: stage(r, "a.py", "import os\n"))
+    case("pyflakes missing is said plainly", good, 2, ["isn't installed"],
+         lambda r: (stage(r, "a.py", "print(1)\n"), os.makedirs(os.path.join(r, ".venv/bin")),
+                    open(os.path.join(r, ".venv/bin/python"), "w").write("#!/bin/sh\necho 'No module named pyflakes' >&2; exit 1\n"),
+                    os.chmod(os.path.join(r, ".venv/bin/python"), 0o755)))
     case("clean python passes", good, 0, (), lambda r: stage(r, "a.py", "print(1)\n"))
     case("history in a comment is blocked", good, 2, ["No history in code", "a.py"],
          lambda r: stage(r, "a.py", "# verified this session\nprint(1)\n"))

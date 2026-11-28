@@ -181,7 +181,11 @@ def check_pyflakes(repo: str, files: list[str], all_staged: bool) -> str | None:
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             with open(dest, "w") as fh:
                 fh.write(staged_text(repo, f, all_staged))
-        out = subprocess.run([python_for(repo), "-m", "pyflakes", *py], cwd=tmp, capture_output=True, text=True)
+        python = python_for(repo)
+        out = subprocess.run([python, "-m", "pyflakes", *py], cwd=tmp, capture_output=True, text=True)
+    if out.returncode and "No module named pyflakes" in out.stderr:
+        return (f"pyflakes isn't installed in {python}, so the staged Python files can't be checked; install it "
+                "(`pip install pyflakes` in that environment) and commit again")
     if out.returncode:
         return ("pyflakes found problems in a staged Python file; fix them (an unused import, an undefined name), "
                 "`git add` and commit again (measuring.md, Static checks):\n" + (out.stdout + out.stderr).strip())
