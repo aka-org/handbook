@@ -1,0 +1,96 @@
+#!/bin/bash
+# tools/pr-watch.sh -- wait on a pull request until something about it changes,
+# then print one line and exit. Started by a session as a background Bash
+# command (run_in_background), it costs no model turn while nothing changes:
+# the session is woken once, when the command exits.
+#
+#   pr-watch.sh [-R OWNER/REPO] [-i SECS] [-t HOURS] NUMBER
+#
+#   -R  the repository (default: the current directory's GitHub repository)
+#   -i  seconds between checks (default 60)
+#   -t  hours before giving up (default 8)
+#
+# The first check is the baseline, printed as a "watching" line. It exits at
+# the first of these, with the line "<time> <repo>#<n> <kind> <detail>":
+#
+#   kind      exit  when
+#   merged    0     the pull request was merged
+#   closed    1     it was closed without a merge
+#   conflict  2     it cannot be merged: it conflicts with its base branch
+#                   (already so at the baseline, or turned so since)
+#   red       3     a check failed, cancelled or timed out that was not red at
+#                   the baseline (a required check red at the baseline also
+#                   counts); the detail names each, "required" or not
+#   green     4     every check has finished without a failure and at least one
+#                   was pending or red at the baseline
+#   timeout   5     -t passed with none of the above
+#   error     6     five checks in a row failed to read the pull request
+#
+# What a session does with each line is in sessions.md ("A session's
+# work", the merge watch). A required check is read from GitHub's own
+# isRequired, which a repository without branch rules reports as false for
+# every check. It reads only; it changes nothing on GitHub.
+set -u
+repo=; every=60; hours=8
+usage() { sed -n '2,/^set -u/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit "${1:-0}"; }
+while getopts R:i:t:h o; do
+  case $o in
+    R) repo=$OPTARG ;; i) every=$OPTARG ;; t) hours=$OPTARG ;;
+    h) usage 0 ;; *) usage 64 >&2 ;;
+  esac
+done
+shift $((OPTIND - 1))
+n=${1:-}
+case "$n" in ''|*[!0-9]*) echo "pr-watch.sh: a pull request number is needed" >&2; exit 64 ;; esac
+case "$every$hours" in *[!0-9.]*) echo "pr-watch.sh: -i and -t take numbers" >&2; exit 64 ;; esac
+[ -n "$repo" ] || repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null) \
+  || { echo "pr-watch.sh: no GitHub repository here; pass -R OWNER/REPO" >&2; exit 64; }
+
+# shellcheck disable=SC2016  # GraphQL variables, not the shell's
+Q='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){
+  state mergeable commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
+  ... on CheckRun{name status conclusion isRequired(pullRequestNumber:$n)}
+  ... on StatusContext{context state isRequired(pullRequestNumber:$n)}}}}}}}}}}'
+# One read as lines: "S <state>", "M <mergeable>", then one "C <class> <req> <name>"
+# per check, class being red, pending or ok.
+read_pr() {
+  # shellcheck disable=SC2016  # jq's own variables
+  gh api graphql -f query="$Q" -f o="${repo%/*}" -f r="${repo#*/}" -F n="$n" --jq '
+    .data.repository.pullRequest
+    | "S \(.state)", "M \(.mergeable)",
+      ((.commits.nodes[0].commit.statusCheckRollup.contexts.nodes // [])[]
+       | (.conclusion // (if .status and .status != "COMPLETED" then "PENDING" else null end) // .state) as $s
+       | "C \(if ($s|IN("FAILURE","CANCELLED","TIMED_OUT","ACTION_REQUIRED","STARTUP_FAILURE","ERROR")) then "red"
+              elif ($s|IN("SUCCESS","SKIPPED","NEUTRAL")) then "ok" else "pending" end) \(if .isRequired then "required" else "optional" end) \(.name // .context)")' 2>/dev/null
+}
+say() { echo "$(date '+%F %R %Z') $repo#$n $1 $2"; exit "$3"; }
+
+base=; fails=0; deadline=$(( $(date +%s) + ${hours%.*} * 3600 ))
+while :; do
+  if ! now=$(read_pr) || [ -z "$now" ]; then
+    fails=$((fails + 1)); [ "$fails" -lt 5 ] || say error "could not read the pull request 5 times in a row" 6
+  else
+    fails=0
+    state=$(sed -n 's/^S //p' <<<"$now"); merge=$(sed -n 's/^M //p' <<<"$now")
+    checks=$(grep '^C ' <<<"$now" | cut -c3-)
+    red=$(grep '^red ' <<<"$checks" | cut -d' ' -f2-)
+    total=$(grep -c . <<<"$checks"); notok=$(( total - $(grep -c '^ok ' <<<"$checks") ))
+    case "$state" in MERGED) say merged "" 0 ;; CLOSED) say closed "without a merge" 1 ;; esac
+    if [ -z "$base" ]; then
+      base=1; base_red=$red; base_notok=$notok
+      echo "$(date '+%F %R %Z') $repo#$n watching: $state, $merge, $total checks, $notok not finished green"
+      [ "$merge" != CONFLICTING ] || say conflict "with its base branch" 2
+      req_red=$(grep '^required ' <<<"$red" | paste -sd, -)
+      [ -z "$req_red" ] || say red "${req_red//required /} (required)" 3
+    else
+      [ "$merge" != CONFLICTING ] || say conflict "with its base branch" 2
+      new=$(grep -vxF -f <(printf '%s\n' "$base_red") <<<"$red" | grep . | sed 's/^\(required\|optional\) \(.*\)/\2 (\1)/' | paste -sd, -)
+      [ -z "$new" ] || say red "$new" 3
+      if [ "$total" -gt 0 ] && [ "$notok" -eq 0 ] && [ "$base_notok" -gt 0 ]; then
+        say green "all $total checks finished without a failure" 4
+      fi
+    fi
+  fi
+  [ "$(date +%s)" -lt "$deadline" ] || say timeout "no change in $hours h" 5
+  sleep "$every"
+done

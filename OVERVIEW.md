@@ -146,6 +146,7 @@ the push tool) is read by our scripts and is not a Claude Code layer.
 | `tools/commit-check.py`, `role-tests.py`, `status-time.py` | the checks above |
 | `tools/claude-settings.sh`, `automode.py`, `config.sh` | apply the shared settings; fill auto mode's text; read `config.env` |
 | `tools/ghpr` | push a branch and open its pull request as a GitHub App (never merges, never pushes `main`) |
+| `tools/pr-watch.sh` | wait on a pull request with no turn spent; one line and exit when it merges, closes, conflicts, or a check turns red or all green; 8-hour cap |
 | `tools/worktrees.sh` | a repository's worktrees: dirty, unshipped, PR, which session names them; `--apply` removes the finished ones |
 | `tools/render-review.sh`, `store-server.sh` | render a review for reading; serve the store |
 | `tools/workstation-check.sh` | verify the files and tools the setup needs (`workstation.md` lists each, with its owner, mode and how to recreate it) |

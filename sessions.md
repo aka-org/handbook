@@ -17,10 +17,7 @@ the launcher and the rights machinery are in
   A session whose pull request the owner merges right away isn't stopped
   at "PR open": it stays until the merge, removes its worktree and branch
   (the owner approves the prompts), tells the driver and then stops. It
-  watches for the merge itself, with a bounded wait of its own: a
-  Monitor until-loop on `gh pr view <n> --json state -q .state`, about
-  60 s per check, up to about 2 hours. On `MERGED` it cleans up and records a
-  `pr-merged` event; on time-out it records a `note` and carries on. The
+  watches for the merge itself ("The merge watch", below). The
   cleanup is one command per call -- `git worktree remove`, then `git branch
   -D` -- each of which prompts; a chain is refused whole by the first rule it
   hits. No `git push --delete`: the repositories delete a merged branch on
@@ -86,6 +83,42 @@ one) all carry the same name.
    seeing it, and a pull request is too late.
 6. **Design talk happens in your window**, with the owner. The driver
    doesn't relay design.
+
+## The merge watch
+
+After opening its pull request, a session runs
+`~/repos/handbook/tools/pr-watch.sh <n>` (from its worktree, or with `-R
+<owner>/<repo>`) as a background Bash command. It checks the pull request
+every 60 s and costs no turn until something changes; then it prints one line
+and exits, and the session acts on the line's kind:
+
+- **`merged`**: clean up (worktree, then branch, one command each), record a
+  `pr-merged` event, and stop as the brief says.
+- **`conflict`**: rebase on `origin/main`, run the checks, push with
+  `--force-with-lease`, record a `clash` event naming the commit that
+  collided, and start the watch again.
+- **`red`, a required check**: read the log (`gh run view <run> --log-failed`),
+  fix, commit, push, start the watch again.
+- **`red`, a check that is not required, or anything that needs a setting,
+  a secret or the owner's approval**: a "Waiting on the user" entry in the
+  status file and a question in the window; start the watch again (a red
+  check already there at the start is not reported twice).
+- **`green`**: note "CI green, waiting on the merge" in the status file and
+  start the watch again.
+- **`closed`**: ask the owner whether the work is dropped or moves on.
+- **`timeout`** (8 hours by default, `-t`): record a `note` event, write
+  "waiting on the merge" in the status file and stop; the cleanup goes to a
+  later brief's Housekeeping. The cap keeps a forgotten pull request from
+  holding a session, its worktree and its claims open.
+
+A background command, not a Monitor: a Monitor ends after at most 30 minutes
+and each restart is a turn that re-reads the whole context.
+
+**`/steward`**, Claude Code's own watch (CI failures, conflicts and review
+comments, up to seven days, a turn for each), starts only from a line the
+owner types: a session cannot start it. The owner types it in a session's
+window instead of the session's own watch when a pull request will take
+review comments over days; the session then runs no `pr-watch.sh` of its own.
 
 ## Recording state
 
