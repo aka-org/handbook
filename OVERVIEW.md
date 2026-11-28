@@ -244,8 +244,14 @@ a prompt):
 - Replaying the largest sessions with a restart at **200k** to a 45k start
   saves about 59% of those tokens (54% at 250k). So: finish the unit, commit,
   write the status, start fresh (the tmux tab turns yellow at 200k).
-- A pause over an hour loses the prompt cache: the next call re-sends the
-  whole context. Under an hour is free.
+- **Idle costs at the hour.** The prompt cache lives an hour from the last
+  call. After a longer pause the next call writes the whole context again
+  (median 84% of it over 94 such resumes; under an hour, none), and a write
+  costs twice fresh input while a read costs a tenth: resuming a 349k
+  context cold costs about 650k input-equivalent tokens, some 19 normal
+  turns. So start a session (the driver too) right before it is used,
+  restart a large idle context fresh instead of resuming it, and stop the
+  driver while working with one session for a while.
 - Habits that follow: batch change requests into one file; keep long tool
   output out of the session (`! cmd` costs no call but its output stays);
   switch off skills nobody uses (each is listed in every session's first
