@@ -6,6 +6,12 @@ backlog, measuring before claiming, and how to work with the owner. Each
 project's own `CLAUDE.md` keeps only what is that project's (its paths,
 its data sources, its domain), and points here for the rest.
 
+**New here, or copying the method?** Start with [OVERVIEW.md](OVERVIEW.md):
+the whole method in one read -- workflow, enforcement, knowledge, settings,
+tools, parallelism, cost, and what a repository needs to join. This README is
+the maintainer's page: how the handbook is loaded, its settings and their
+reasons, its files.
+
 ## How it is read
 
 Every Claude Code session on the workstation loads it through one line in

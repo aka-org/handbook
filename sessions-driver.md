@@ -173,8 +173,10 @@ are asked before `git worktree remove` and `git branch -d/-D`, so
 housekeeping is a prompt the owner approves, not a command the owner
 types; a worker's `--apply` is denied outright, so a unit that ends in one (a
 project's workstation installer, say `ops/checks/install.sh --apply`) is
-given to `ops`: the driver writes `Role: ops` in that brief; `ops` is also asked before a `--force-with-lease` push, for
-rebasing a closed session's branch. Every role records and reads the
+given to `ops`: the driver writes `Role: ops` in that brief. A worker's `--force-with-lease`
+push is allowed without a prompt, for its own branch (git.md); `ops` is
+asked before one, since its pushes are to a closed session's branch it
+rebases. Every role records and reads the
 shared state (`state.sh` event, tail, watch, wait, claim, slot who) without a
 prompt, and runs a project's `slot_job` scripts through the heavy slot; any
 other job in the slot prompts. A worker is denied the launcher's
