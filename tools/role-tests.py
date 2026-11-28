@@ -149,7 +149,7 @@ def main() -> int:
     cases = json.loads(Path(a.tests).read_text())
     ctx = roles.env_lists(a.env).get("ctx", ["prod-ctx"])[0]
     sub = {"{ctx}": ctx, "{home}": str(Path.home()),
-           "{push_tool}": roles.config_value("PUSH_TOOL", "~/repos/gcp-infra/tools/ghpr"),
+           "{push_tool}": roles.config_value("PUSH_TOOL", "~/repos/handbook/tools/ghpr"),
            "{launcher}": roles.config_value("HANDBOOK_DIR", "~/repos/handbook") + "/tools/sessions.sh",
            "{state}": roles.config_value("HANDBOOK_DIR", "~/repos/handbook") + "/tools/state.sh",
            "{repo}": str(Path.home() / "repos/demo")}

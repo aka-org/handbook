@@ -17,7 +17,7 @@ _cfg_default() {
   case "$1" in
     REPOS_DIR) echo "$HOME/repos" ;;
     HANDBOOK_DIR) echo "$HOME/repos/handbook" ;;
-    PUSH_TOOL) echo "$HOME/repos/gcp-infra/tools/ghpr" ;;
+    PUSH_TOOL) echo "$HANDBOOK_DIR/tools/ghpr" ;;
     STORE_DIR) echo "$HOME/claudestore" ;;
     STORE_PORT) echo 8765 ;;
     NOTES_ARCHIVE_DIR) echo "$STORE_DIR/${PROJECT:-PROJECT}/archive" ;;
