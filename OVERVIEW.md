@@ -74,8 +74,10 @@ From soft to hard; each step exists because the one before missed something.
 1. **Rules in `CLAUDE.md`**: read at the start, followed most of the time.
 2. **The commit check** (`tools/commit-check.py`, a `PreToolUse` hook on
    Bash, in the user's settings so every repository gets it): blocks a
-   commit whose subject is malformed, whose staged shell, JSON or Terraform
-   files fail their linters, or whose diff holds a secret (gitleaks); a
+   commit whose subject is malformed, whose staged Python, shell, JSON or
+   Terraform files fail their linters (the table in `measuring.md` maps each
+   kind of file to its check), whose diff holds a secret (gitleaks) or whose
+   added code lines say "this session" or "the user asked"; a
    repository adds its own (`.claude/hooks/precommit.py`: its static
    analysis, its notes directory never committed).
 3. **Role rules** (`roles/*.json`, merged with the repository's
@@ -144,6 +146,7 @@ the push tool) is read by our scripts and is not a Claude Code layer.
 | `tools/commit-check.py`, `role-tests.py`, `status-time.py` | the checks above |
 | `tools/claude-settings.sh`, `automode.py`, `config.sh` | apply the shared settings; fill auto mode's text; read `config.env` |
 | `tools/ghpr` | push a branch and open its pull request as a GitHub App (never merges, never pushes `main`) |
+| `tools/worktrees.sh` | a repository's worktrees: dirty, unshipped, PR, which session names them; `--apply` removes the finished ones |
 | `tools/render-review.sh`, `store-server.sh` | render a review for reading; serve the store |
 | `tools/workstation-check.sh` | verify the files and tools the setup needs (`workstation.md` lists each, with its owner, mode and how to recreate it) |
 | a repository's `ops/` | operational scripts: read-only unless given `--apply`, safe to run twice; `research/` holds measurement tools apart |
@@ -222,8 +225,9 @@ Checklist; the first group is the repository's, the second the machine's.
 - [ ] A backlog and a plan file the rules name; a `notes/` directory (and
       `notes/status/`), git-ignored.
 - [ ] `.gitignore` for `.claude/settings.local.json` and the notes.
-- [ ] GitHub: rebase-only merging, branches deleted on merge, a `main`
-      ruleset where the plan allows one, the automation App installed.
+- [ ] GitHub, by [github.md](github.md): rebase-only merging, branches
+      deleted on merge, a `main` ruleset where the plan allows one, the
+      automation App installed.
 
 **On the workstation** (`workstation.md` is the list)
 - [ ] The handbook cloned at `~/repos/handbook`, on `main`, imported from

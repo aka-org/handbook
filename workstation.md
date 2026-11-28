@@ -29,7 +29,7 @@ only one project needs (its token, its timers) is a row of that project's
 |---|---|---|---|---|---|
 | `~/.ssh/homelab` | the GitHub SSH key | tool | 600 | private | `ssh-keygen -t ed25519 -f ~/.ssh/homelab`; add the `.pub` on GitHub (Settings, SSH keys); remove the old key |
 | `~/.ssh/config` | names that key for `github.com` (`IdentityFile ~/.ssh/homelab`, `IdentitiesOnly yes`) | tool | 600 | ssh-github | write the `Host github.com` block |
-| `~/.config/aka-org/github-app.env` | `tools/ghpr`'s App id, key path, reviewers | us | 600 | private | gcp-infra `docs/manual-setup.md`, "The automation App" |
+| `~/.config/aka-org/github-app.env` | `tools/ghpr`'s App id, key path, reviewers | us | 600 | private | `github.md`, "The automation App" |
 | `~/.config/aka-org/github-app.pem` | the GitHub App's private key | us | 600 | private | a new key on the App's settings page; revoke the old one |
 | `~/.config/aka-org/config.env` | the workstation settings the handbook's tools read (`config.example.env`) | us | 600 | private | copy `config.example.env`, edit the paths |
 | `~/.config/gh/hosts.yml` | `gh`'s login | tool | 600 | gh | `gh auth login` (SSH protocol, scopes `repo`, `read:org`) |
