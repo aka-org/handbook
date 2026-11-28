@@ -67,8 +67,10 @@ one) all carry the same name.
 
 ## A session's work
 
-1. **Read the brief, then your status file.** The brief's "Read first"
-   names the area pages of the handbook that your units touch: read them.
+1. **Read the brief, then your status file**, and run `git status` in
+   your worktrees: uncommitted files there are your own earlier work,
+   kept across the stop. The brief's "Read first" names the area pages of
+   the handbook that your units touch: read them.
 2. **Housekeeping first**, if the brief has a "Housekeeping" section: the
    small jobs the driver collected, such as removing a shipped worktree or
    rebasing a closed session's branch. Each one asks the owner, then you
@@ -150,6 +152,12 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
   a budget or at "Done when" needs no ask.
 - **A budget is soft.** At the budget, finish the step, commit, write the
   status file, record a `stop` event, then stop. Never stop mid-unit.
+- **Commits come at a unit's end**, not at every step: a branch is tidied
+  by area before its pull request, and fewer commits mean less to tidy.
+  A stop from outside (`sessions.sh --stop`) checks the session's
+  worktrees and, when one holds uncommitted files, asks the owner at the
+  terminal or, from the driver, refuses until the session commits or the
+  stop says `--dirty-ok`. The files stay in the worktree either way.
 - **Resume a stopped session only within about an hour of its stop, and
   for the same unit.** Otherwise start it fresh (`--fresh`) from its brief
   and status file. A resumed session after the cache has expired re-reads
