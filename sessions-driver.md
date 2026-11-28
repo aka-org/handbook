@@ -84,8 +84,9 @@ the handbook's checkout up to date first (only when clean and on `main`).
 
 - **Detached, stopped, listed, capped**: `--detach <project dir> NAME`
   starts the one session NAME in its own window without attaching or
-  touching any other window. `--stop NAME <project dir>` types `/exit`
-  into its window, waits for the claude process to end and then closes
+  touching any other window. `--stop NAME <project dir>` first checks the
+  session's worktrees (uncommitted files: asks at the terminal, refuses
+  from a tool call unless `--dirty-ok`), then types `/exit` into its window, waits for the claude process to end and then closes
   the window (a session stuck on a prompt is left running and said so).
   `--list <project dir>` shows every recorded session as running,
   stopped or closed, with its window. The sessions named `driver` and

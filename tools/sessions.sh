@@ -1,6 +1,6 @@
 #!/bin/bash
 # tools/sessions.sh [--dry-run] [--detach] [--fresh NAME] <project> [NAME...]
-# tools/sessions.sh --stop NAME [<project>]
+# tools/sessions.sh --stop NAME [--dirty-ok] [<project>]
 # tools/sessions.sh --list [<project>]
 # tools/sessions.sh --help
 #
@@ -79,7 +79,12 @@
 # window, its claude process is waited for (up to 60 seconds), and only then
 # is the window closed; a session that doesn't exit (a prompt waiting on a
 # choice) is left running, said so, and its window kept. Its record stays,
-# so a later run resumes it (or `--fresh` starts it anew). The session
+# so a later run resumes it (or `--fresh` starts it anew). Before that it
+# looks at the session's worktrees (directories `<repo>-NAME` and
+# `<repo>-NAME-*` under REPOS_DIR): when one has uncommitted changes, it
+# lists them and asks at the terminal; without a terminal (another
+# session's tool call) it refuses, so the session can be asked to commit
+# first, unless --dirty-ok is given. The session
 # whose own window runs this command is never stopped, so the driver
 # cannot end itself; a session running outside tmux is not stopped either.
 #
@@ -115,7 +120,7 @@ set -u
 if [ "${1:-}" = --help ] || [ "${1:-}" = -h ]; then
   sed -n '2,/^set -u/{/^set -u/d;s/^# \{0,1\}//;p}' "$0"; exit 0
 fi
-DRY=false; ATTACH=true; DIR=""; names=(); FRESH=""; STOP=""; LIST=false
+DIRTY_OK=false; DRY=false; ATTACH=true; DIR=""; names=(); FRESH=""; STOP=""; LIST=false
 while [ $# -gt 0 ]; do
   a=$1; shift
   case "$a" in
@@ -124,6 +129,7 @@ while [ $# -gt 0 ]; do
     --fresh) [ $# -gt 0 ] || { echo "--fresh needs a session name" >&2; exit 2; }; FRESH=$1; shift ;;
     --stop) [ $# -gt 0 ] || { echo "--stop needs a session name" >&2; exit 2; }; STOP=$1; shift ;;
     --list) LIST=true ;;
+    --dirty-ok) DIRTY_OK=true ;;
     -*) echo "unknown option: $a" >&2; exit 2 ;;
     *) if [ -z "$DIR" ]; then DIR=$a; else names+=("$a"); fi ;;
   esac
@@ -363,6 +369,21 @@ if [ -n "$STOP" ]; then
   fi
   if [ -z "$wid" ] || [ -z "$(pane_has_claude "$(tmux display-message -p -t "$TMUX_SESSION:$wid" '#{pane_pid}')")" ]; then
     say "$STOP: running outside this tmux session (pid $pid); end it where it runs"; exit 1
+  fi
+  dirty=""
+  for wt in "$REPOS_DIR"/*-"$STOP" "$REPOS_DIR"/*-"$STOP"-*; do
+    [ -e "$wt/.git" ] || continue
+    n=$(git -C "$wt" status --porcelain 2>/dev/null | wc -l)
+    [ "$n" -gt 0 ] && dirty="$dirty  $wt: $n uncommitted ($(git -C "$wt" status --porcelain | head -3 | cut -c4- | tr '\n' ' '))"$'\n'
+  done
+  if [ -n "$dirty" ] && ! $DIRTY_OK; then
+    printf '%s: uncommitted work in its worktrees:\n%s' "$STOP" "$dirty"
+    if [ -t 0 ] && ! $DRY; then
+      read -r -p "Stop it anyway? The files stay in the worktree. [y/N] " yes
+      case "$yes" in y|Y|yes) ;; *) say "$STOP: left running; ask it to commit, then stop again"; exit 1 ;; esac
+    else
+      say "$STOP: not stopped; ask it to commit first, or stop with --dirty-ok (the files stay in the worktree)"; exit 1
+    fi
   fi
   if $DRY; then say "$STOP: would send /exit to window $wid, wait for pid $pid, close the window"; exit 0; fi
   tmux send-keys -t "$TMUX_SESSION:$wid" -l '/exit'; sleep 1; tmux send-keys -t "$TMUX_SESSION:$wid" Enter
