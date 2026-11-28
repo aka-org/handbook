@@ -226,5 +226,16 @@
   {"role": "driver", "tool": "Bash", "input": "git tag -fa v1", "expect": "deny", "note": "force"},
   {"role": "worker", "tool": "Bash", "input": "git tag -ld v1", "expect": "prompt", "note": "combined flags are not allow-listed"},
   {"role": "worker", "tool": "Bash", "input": "ops/checks/install.sh --apply", "expect": "deny", "note": "a project installer needs Role: ops", "fixture": true},
-  {"role": "ops", "tool": "Bash", "input": "ops/checks/install.sh --apply", "expect": "ask", "note": "ops is asked before the installer", "fixture": true}
+  {"role": "ops", "tool": "Bash", "input": "ops/checks/install.sh --apply", "expect": "ask", "note": "ops is asked before the installer", "fixture": true},
+  {"role": "worker", "tool": "Bash", "input": "{state} event pr-merged '#12 merged, cleaned up'", "expect": "allow"},
+  {"role": "driver", "tool": "Bash", "input": "{state} tail 20", "expect": "allow"},
+  {"role": "driver", "tool": "Bash", "input": "{state} watch", "expect": "allow"},
+  {"role": "ops", "tool": "Bash", "input": "{state} slot who heavy", "expect": "allow"},
+  {"role": "worker", "tool": "Bash", "input": "{state} event blocked-command \"ops/sync.sh --apply was refused\"", "expect": "deny"},
+  {"role": "worker", "tool": "Bash", "input": "{state} event blocked-command --file /tmp/claude-1000/x/detail.txt", "expect": "allow"},
+  {"role": "worker", "tool": "Bash", "input": "{state} slot run heavy -- research/page_check.sh", "expect": "allow", "fixture": true},
+  {"role": "worker", "tool": "Bash", "input": "{state} slot run heavy -- research/page_check.sh --hold 3600", "expect": "allow", "fixture": true},
+  {"role": "worker", "tool": "Bash", "input": "{state} slot run heavy -- /tmp/claude-1000/x/job.sh", "expect": "prompt"},
+  {"role": "worker", "tool": "Bash", "input": "{state} slot run heavy -- research/page_check.sh; rm -rf web", "expect": "prompt", "fixture": true},
+  {"role": "worker", "tool": "Bash", "input": "{state} --as x slot run heavy -- research/page_check.sh", "expect": "prompt"}
 ]

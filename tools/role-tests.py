@@ -14,7 +14,7 @@ differs, printing each. The default tests file is `roles/tests.json`;
 A case marked `"fixture": true` depends on the fixture project's own
 paths and is skipped with another fragment. `{ctx}` in an input is the env's first production kube context, `{home}`
 the home directory, `{push_tool}` the configured push tool, `{launcher}` the
-handbook's tools/sessions.sh, `{repo}` a
+handbook's tools/sessions.sh, `{state}` its tools/state.sh, `{repo}` a
 path inside the fixture project's repository glob.
 
 The matching is an approximation of Claude Code's, written from its
@@ -151,6 +151,7 @@ def main() -> int:
     sub = {"{ctx}": ctx, "{home}": str(Path.home()),
            "{push_tool}": roles.config_value("PUSH_TOOL", "~/repos/gcp-infra/tools/ghpr"),
            "{launcher}": roles.config_value("HANDBOOK_DIR", "~/repos/handbook") + "/tools/sessions.sh",
+           "{state}": roles.config_value("HANDBOOK_DIR", "~/repos/handbook") + "/tools/state.sh",
            "{repo}": str(Path.home() / "repos/demo")}
     built = {}
     bad = 0

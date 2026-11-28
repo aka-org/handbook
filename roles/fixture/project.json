@@ -2,6 +2,7 @@
   "lists": {
     "path": ["ops/", "tools/"],
     "repo": ["~/repos/demo*"],
-    "edit_path": ["src/**", "ops/**"]
+    "edit_path": ["src/**", "ops/**"],
+    "slot_job": ["research/page_check.sh"]
   }
 }

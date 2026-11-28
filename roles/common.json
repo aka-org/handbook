@@ -253,7 +253,21 @@
       "Bash({gitplain} tag -n)",
       "Bash({gitplain} tag -n *)",
       "Bash({gitplain} tag -v *)",
-      "Bash({gitplain} tag --format=*)"
+      "Bash({gitplain} tag --format=*)",
+      "Bash({state} event *)",
+      "Bash({state} denied)",
+      "Bash({state} tail)",
+      "Bash({state} tail *)",
+      "Bash({state} watch)",
+      "Bash({state} watch *)",
+      "Bash({state} wait *)",
+      "Bash({state} slot who)",
+      "Bash({state} slot who *)",
+      "Bash({state} claims)",
+      "Bash({state} release)",
+      "Bash({state} claim *)",
+      "Bash({state} slot run heavy -- {slot_job})",
+      "Bash({state} slot run heavy -- {slot_job} *)"
     ]
   }
 }
