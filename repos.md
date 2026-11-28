@@ -23,7 +23,6 @@ archiving it.
 
 ## Adding one
 
-A new repository's settings and first steps are gcp-infra's
-`docs/manual-setup.md`; once it exists, it gets a row here. A project with
+A new repository's settings and first steps are [github.md](github.md); once it exists, it gets a row here. A project with
 parallel sessions keeps a `notes/` directory in its main checkout for the
 launcher ([sessions-driver.md](sessions-driver.md)).
