@@ -160,8 +160,9 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
   terminal or, from the driver, refuses until the session commits or the
   stop says `--dirty-ok`. The files stay in the worktree either way.
 - **The status line shows the context in tokens**: what every model call
-  (each tool step, not each prompt) reads again. At 250k (`FRESH_CONTEXT_K`)
-  it adds `fresh?`: finish the unit and start fresh rather than continue;
+  (each tool step, not each prompt) reads again. At 200k (`FRESH_CONTEXT_K`)
+  its tmux window turns yellow (outside tmux the line adds `fresh?`): finish
+  the unit and start fresh rather than continue;
   `tools/usage.sh` lists every session's figure.
 - **Resume a stopped session only within about an hour of its stop, and
   for the same unit.** Otherwise start it fresh (`--fresh`) from its brief

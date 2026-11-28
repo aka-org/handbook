@@ -2,13 +2,14 @@
 # The status line of every Claude Code session (~/.claude/settings.json,
 # "statusLine"): one line under the prompt box,
 #
-#   S · Opus 5.5 · ctx 270k fresh? · 5h 23% (resets 18:40) · week 61%
+#   S · Opus 5.5 · ctx 270k 27% · 5h 23% (resets 18:40) · week 61%
 #
-# the session's name, the model, the context in tokens -- what every model
-# call (each tool step, not only each prompt) reads again -- with "fresh?"
-# once it reaches FRESH_CONTEXT_K thousand tokens (default 250, about five
-# times a fresh start's ~45k; a stated definition, sessions.md "Starting,
-# stopping, resuming"),
+# the session's name, the model, the context in tokens and as a share of the
+# window -- what every model call (each tool step, not only each prompt)
+# reads again. Once it reaches FRESH_CONTEXT_K thousand tokens (default 200,
+# about four times a fresh start's ~45k; sessions.md "Starting, stopping,
+# resuming") the session's tmux window turns yellow (tools/tmux-mark.sh
+# fresh); outside tmux the line adds "fresh?" instead,
 # and the subscription's 5-hour and weekly usage with the 5-hour window's
 # reset time (local time). Claude Code passes the session's state as JSON
 # on stdin (`session_name`, `model.display_name`,
@@ -47,8 +48,14 @@ have=$(get .context_window.current_usage)
 if [ -n "$ctx" ] && [ -n "$have" ] && [ "${ctx%.*}" != 0 ]; then
   k=$(jq -r '.context_window.current_usage | ((.input_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0)) / 1000 | floor' <<<"$in" 2>/dev/null)
   if [ -n "$k" ] && [ "$k" -gt 0 ] 2>/dev/null; then
-    hint=""; [ "$k" -ge "${FRESH_CONTEXT_K:-250}" ] && hint=" fresh?"
-    parts+=("ctx ${k}k$hint")
+    # Over the figure: inside tmux the window's tab turns yellow (tools/tmux-mark.sh);
+    # outside it the line says so.
+    hint=""; mark=off
+    if [ "$k" -ge "${FRESH_CONTEXT_K:-200}" ]; then
+      mark=on; [ -n "${TMUX_PANE:-}" ] || hint=" fresh?"
+    fi
+    [ -n "${TMUX_PANE:-}" ] && "$(dirname "$0")/tmux-mark.sh" fresh $mark </dev/null >/dev/null 2>&1
+    parts+=("ctx ${k}k $(pct "$ctx")$hint")
   else parts+=("ctx $(pct "$ctx")"); fi
 fi
 five=$(get .rate_limits.five_hour.used_percentage)
