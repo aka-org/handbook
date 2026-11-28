@@ -9,6 +9,21 @@
 #   event KIND [DETAIL...]              append a line to the event log; KIND is
 #                                       pr-merged, release-out, blocked-command,
 #                                       stop, clash or note
+#   event KIND --file F                 the same, the detail read from file F:
+#                                       the role rules match a command's whole
+#                                       text, so a detail quoting a refused
+#                                       command (`--apply`, `push`) is written
+#                                       with the Write tool and passed by name
+#   denied                              the PermissionDenied hook's command: reads
+#                                       the hook's JSON on stdin (tool_name,
+#                                       tool_input, reason) and appends a
+#                                       blocked-command event; never fails
+#   watch [-w SECS] [KIND...]           block until a NEW event of one of the
+#                                       KINDs is appended (default
+#                                       blocked-command, clash, stop, pr-merged,
+#                                       release-out); prints it; exit 75 after
+#                                       SECS. The driver's free watch: a
+#                                       background Bash, no turn until a line
 #   wait KIND [PATTERN] [-w SECS]       block until an event of KIND whose line
 #                                       contains PATTERN exists (one that is
 #                                       already there counts); prints it;
@@ -86,8 +101,6 @@ case "$cmd" in
         lock=$D/slots/$name.lock; owner=$D/slots/$name.owner
         # -o: the command's own children never inherit the lock
         # shellcheck disable=SC2016  # the script is for the inner bash
-        # -o: the command's own children never inherit the lock
-        # shellcheck disable=SC2016  # the script is for the inner bash
         exec flock "${wait_args[@]}" -E 75 -o "$lock" bash -c '
           o=$4; printf "%s\t%s\t%s\t%s\n" "$1" "$$" "$2" "$3" > "$o"; shift 4
           "$@"; rc=$?; rm -f "$o"; exit $rc' _ "$me" "$(now)" "$*" "$owner" "$@"
@@ -104,8 +117,43 @@ case "$cmd" in
   event)
     kind=${1:-}; shift || true
     case "$kind" in pr-merged|release-out|blocked-command|stop|clash|note) ;; *) die "event KIND: pr-merged, release-out, blocked-command, stop, clash or note" ;; esac
+    if [ "${1:-}" = --file ]; then
+      [ -r "${2:-}" ] || die "event --file: cannot read '${2:-}'"
+      set -- "$(cat "$2")"
+    fi
     printf '%s %s %s %s\n' "$(now)" "$me" "$kind" "$(oneline "$*")" >> "$LOG"
     if [ "$kind" = stop ]; then "$0" -p "$PROJECT" --as "$me" release; fi
+    ;;
+  denied)
+    # The hook's input; a parse failure still logs the refusal, never blocks.
+    detail=$(python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print("auto mode refused a tool call (hook input unreadable)"); sys.exit()
+i = d.get("tool_input") or {}
+what = i.get("command") or i.get("file_path") or i.get("url") or json.dumps(i)
+print("%s: %s -- %s" % (d.get("tool_name", "?"), " ".join(str(what).split())[:160], d.get("reason", "?")))
+' 2>/dev/null) || detail="auto mode refused a tool call"
+    printf '%s %s %s %s\n' "$(now)" "$me" blocked-command "$(oneline "$detail")" >> "$LOG"
+    exit 0
+    ;;
+  watch)
+    secs=""; kinds=()
+    while [ $# -gt 0 ]; do
+      case "$1" in -w) secs=$2; shift 2 ;; *) kinds+=("$1"); shift ;; esac
+    done
+    [ ${#kinds[@]} -gt 0 ] || kinds=(blocked-command clash stop pr-merged release-out)
+    from=$(wc -l < "$LOG")
+    end=$(( ${secs:+$(date +%s)+secs} + 0 ))
+    while :; do
+      hit=$(awk -v from="$from" -v ks="${kinds[*]}" 'BEGIN { n = split(ks, K, " ") }
+        NR > from { for (i = 1; i <= n; i++) if ($0 ~ " " K[i] " " || $0 ~ " " K[i] "$") { print; exit } }' "$LOG")
+      [ -n "$hit" ] && { echo "$hit"; exit 0; }
+      [ -n "$secs" ] && [ "$(date +%s)" -ge "$end" ] && exit 75
+      sleep 1
+    done
     ;;
   wait)
     kind=${1:-}; [ -n "$kind" ] || die "wait KIND [PATTERN] [-w SECS]"; shift
