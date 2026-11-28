@@ -57,6 +57,17 @@
           }
         ]
       }
+    ],
+    "PermissionDenied": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" 2>/dev/null; ~/repos/handbook/tools/state.sh denied",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   },
   "enabledPlugins": {
