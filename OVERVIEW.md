@@ -1,0 +1,246 @@
+# The working method, in one read
+
+How one person (the *owner*) gets reliable work out of several Claude Code
+sessions at once, on a few repositories, without reading every transcript.
+This page is the map; each part names the file that holds the detail. It is
+not loaded into sessions (the core `CLAUDE.md` is); read it to understand
+the method or to copy it. A change to what it describes updates it in the
+same pull request.
+
+## The idea in five lines
+
+1. **Rules are written once and loaded by every session** (the handbook),
+   and each repository adds only what is its own.
+2. **The owner approves; sessions do.** No session merges, tags, deploys or
+   edits the owner's settings. Everything else is a prompt, an allow, or a
+   deny that a file states and a test checks.
+3. **Work is cut into briefed units** that end in a commit and a status
+   update, so a session can stop and be replaced without loss.
+4. **Files carry the state**, not messages: a message to a session makes it
+   re-read its whole context, a status file costs nothing.
+5. **A rule a session keeps missing becomes a tool** (a check, a hook, a
+   role rule), because a prose rule read once competes with everything
+   after it.
+
+## Where things live
+
+| Need | Where | Detail |
+|---|---|---|
+| Rules every session follows | the handbook's `CLAUDE.md` (the core, about 900 words), imported by the user's `~/.claude/CLAUDE.md` | [README](README.md) |
+| Rules by area, read when the area is worked | `writing.md`, `git.md`, `operations.md`, `measuring.md`, `planning.md`, `ui.md`, `sessions*.md` | the core's table |
+| What only one repository needs | that repository's `CLAUDE.md`, `docs/`, `.claude/` | below, "Joining" |
+| Settings and rights | `claude/settings.json`, `roles/`, `~/.config/<org>/config.env` | below |
+| Tools | the handbook's `tools/` | below |
+| The owner's own preferences | the memory index of each project | `planning.md` |
+
+## Workflow
+
+**Phases, briefs, units.** A plan is cut into phases. A phase's work is
+handed to a session as a *brief*: a file naming the role, the model, the
+files to read first, numbered *units*, a budget, "ships as" and "done
+when". Each unit ends in a commit and a *status file* update (what is done,
+what waits on the owner, usage, next). The brief and status templates are in
+`templates/`. A session's name is the same everywhere: brief, status file,
+worktree (`../<repo>-<name>`), tmux window, `claude -n <name>`.
+
+**Roles.** `worker` (edits, tests, commits, pushes its own branch, opens its
+pull request), `ops` (also *asks* for production writes, removal of
+worktrees, releases), `driver` (coordination only: reads status files,
+writes briefs and decision material, starts and stops sessions). No role
+merges, pushes `main`, tags, force-pushes without `--force-with-lease`,
+approves a build or writes the owner's settings. ([sessions.md](sessions.md),
+[sessions-driver.md](sessions-driver.md))
+
+**The owner's approvals.** The owner reads each pull request and merges it;
+approves a production build; applies changes to their own settings; is asked
+in the session's own window (AskUserQuestion, which marks the tmux tab) for
+a design choice. Review material is a Markdown file plus a rendered copy
+opened for reading (`tools/render-review.sh`).
+
+**One piece of work, one worktree, one pull request**, tidied into a few
+commits by area, the release commit last. Releases are a skill: the version
+commit, the pull request, the owner's merge, the tag, the owner's approval of
+the build, then a read-only watch of production. ([git.md](git.md))
+
+**Phase close.** When a phase ends, every note it left is checked against
+the durable docs, archived outside the repository, and the next brief is
+written. A procedure run more than twice becomes a skill.
+([planning.md](planning.md))
+
+## How best practice is enforced
+
+From soft to hard; each step exists because the one before missed something.
+
+1. **Rules in `CLAUDE.md`**: read at the start, followed most of the time.
+2. **The commit check** (`tools/commit-check.py`, a `PreToolUse` hook on
+   Bash, in the user's settings so every repository gets it): blocks a
+   commit whose subject is malformed, whose staged shell, JSON or Terraform
+   files fail their linters, or whose diff holds a secret (gitleaks); a
+   repository adds its own (`.claude/hooks/precommit.py`: its static
+   analysis, its notes directory never committed).
+3. **Role rules** (`roles/*.json`, merged with the repository's
+   `.claude/roles/project.json` by `tools/roles.py` at each launch, passed
+   to `claude --settings`): deny, ask and allow rules per role. They are
+   tested: `tools/role-tests.py` runs a table of commands against the
+   generated rules and fails on a surprise. They prevent mistakes, not
+   misuse: every session runs as the same user.
+4. **Auto mode** (a classifier that approves or refuses what no rule
+   covers): given a description of the environment (what is production, what
+   is sensitive, who merges) from `claude/settings.json`, a template filled
+   per project.
+5. **Hooks that watch**: the status-time hook checks a status file's
+   "Updated" line against the clock; a `PermissionDenied` hook logs a refused
+   command; tmux marks show who waits.
+6. **A shared state with locks** (`tools/state.sh`): one heavy job at a time
+   through a slot, claims on paths so two sessions don't edit the same files,
+   an event log of merges, releases, stops, refusals and clashes.
+
+## Knowledge: managing and sharing it
+
+- **The handbook** (this repository): how work is done anywhere. Private, a
+  pull request to change.
+- **Per repository**: `CLAUDE.md` (paths, sources, the few rules that are
+  its own, and where the handbook's rules point *here*), `docs/` (design
+  reference, runbooks), `research/` (measurement tools, the backlog, the
+  plan), `.claude/` (settings, hooks, roles, skills).
+- **Decisions are looked up before a question is answered**: the design
+  docs, the plan's decided parts, the backlog.
+- **Provenance**: every described field says whether it comes from an
+  external source or our code.
+- **Notes**: a directory of the owner's working files (briefs, status
+  files, research), never committed. At a phase close each note is checked
+  against the docs and archived to a store outside the repository.
+- **Memories**: the owner's preferences and facts about the owner and the
+  machine, one file each, with an index loaded at start. A *rule* never
+  lives in a memory: it goes in the handbook or a project doc.
+- **The store**: one folder per project outside the repositories for
+  rendered reviews and archived notes, served on loopback so the owner reads
+  in a browser.
+
+## Settings: which layer overrides which
+
+Claude Code's order, highest first: managed, command line, project local
+(`.claude/settings.local.json`), shared project (`.claude/settings.json`),
+user (`~/.claude/settings.json`). The same key takes the highest layer's
+value; list keys combine; a `deny` wins from any layer.
+
+The handbook is not a layer: its `claude/settings.json` *becomes* the user
+layer (`tools/claude-settings.sh --apply`), and its `CLAUDE.md` is imported.
+So a repository can add to it and turn a scalar back (a skill on), but cannot
+widen what a role denies. A key that should hold everywhere goes in the
+shared settings, never in a local file (which reaches one checkout only: a
+worktree does not have it). Each shared key's reason is a row in the
+[README](README.md)'s table. `config.env` (paths: repositories, the store,
+the push tool) is read by our scripts and is not a Claude Code layer.
+
+## Scripts and tools
+
+| Tool | What it does |
+|---|---|
+| `tools/sessions.sh` | the launcher: one tmux window per brief, the role's settings, resume or `--fresh`, `--stop`, `--list` |
+| `tools/state.sh` | shared state: heavy-job slot, event log, claims, the driver's watch |
+| `tools/waiting.py`, `usage.sh`, `usage-sessions.py` | what waits on the owner; context and plan usage; tokens per session from the transcripts |
+| `tools/statusline.sh`, `tmux-mark.sh` | the status line (context, plan use); the tab colours: red a question, pale green a finished turn, pale yellow a fresh start due |
+| `tools/commit-check.py`, `role-tests.py`, `status-time.py` | the checks above |
+| `tools/claude-settings.sh`, `automode.py`, `config.sh` | apply the shared settings; fill auto mode's text; read `config.env` |
+| `tools/ghpr` | push a branch and open its pull request as a GitHub App (never merges, never pushes `main`) |
+| `tools/render-review.sh`, `store-server.sh` | render a review for reading; serve the store |
+| `tools/workstation-check.sh` | verify the files and tools the setup needs (`workstation.md` lists each, with its owner, mode and how to recreate it) |
+| a repository's `ops/` | operational scripts: read-only unless given `--apply`, safe to run twice; `research/` holds measurement tools apart |
+
+## Runbooks
+
+Every operation on production is a runbook, one file in the `docs/runbooks/`
+of the repository whose things it operates: **When, Impact, Check, Fix,
+Verify, Related**, steps as commands or scripts, an alert always linking its
+runbook. A step run more than once becomes a script. Secrets never enter a
+repository or Terraform state. ([operations.md](operations.md))
+
+## Parallelism and coordination
+
+*Claude Code's own:* sub-agents (a session starts helpers and reads their
+reports; each helper starts cold, so use few), background shell commands and
+monitors (a session waits without spending turns), worktrees, named sessions
+(`claude -n`), `claude agents --json` (who is busy, idle, or waiting on the
+owner).
+
+*Ours, on top:* the launcher (tmux window per session, a cap on how many run,
+roles by brief), one worktree per session, the status files, `state.sh`
+(heavy slot, claims, events, waits such as "until PR #12 merges"), and the
+driver's watch (one turn per event, none between). A message to another
+session is a last resort and grants nothing.
+
+## Operations
+
+Anything expected at a time (a job's run, a certificate's renewal) is
+checked by a script run by a *timer on the workstation*: no tokens when all
+is well. Never a session's cron, which dies with the session. Production is
+read-only for a session; a deploy is watched after the owner approves the
+build (`deploy-watch`). Expected events, upgrades of runtimes and
+infrastructure changes have their own sections in
+[operations.md](operations.md).
+
+## Cost: what it is and where it goes
+
+Measured on this workstation's transcripts (a model call is a tool step, not
+a prompt):
+
+- A fresh session's first call carries about **41k tokens** (27k the
+  harness's cached prompt and tool list, 13k the rules, memory and skills).
+- **Every call re-reads the whole context**, so a turn's cost grows with it:
+  about 13k weighted tokens per turn under 100k context, 31k at 200-300k,
+  72k above 400k (weights are the published price ratios; the plan's own are
+  not in the transcripts).
+- Replaying the largest sessions with a restart at **200k** to a 45k start
+  saves about 59% of those tokens (54% at 250k). So: finish the unit, commit,
+  write the status, start fresh (the tmux tab turns yellow at 200k).
+- A pause over an hour loses the prompt cache: the next call re-sends the
+  whole context. Under an hour is free.
+- Habits that follow: batch change requests into one file; keep long tool
+  output out of the session (`! cmd` costs no call but its output stays);
+  switch off skills nobody uses (each is listed in every session's first
+  call); check production with timers, never an agent's loop.
+- The plan has a five-hour and a weekly limit; `tools/usage.sh` reads them,
+  and a brief's budget is a share of the week.
+
+## What a repository needs to join
+
+Checklist; the first group is the repository's, the second the machine's.
+
+**In the repository**
+- [ ] `CLAUDE.md`: its paths, its data sources, where the handbook's rules
+      point in it (backlog, plan, runbooks, releases, static checks). Design
+      decisions go in `docs/`, not here.
+- [ ] `.claude/settings.json`: its commit hook (static checks).
+- [ ] `.claude/roles/project.json`: code directories, the repository glob,
+      paths a worker may edit; `ops/project.env`: production targets (no
+      secrets).
+- [ ] `.claude/skills/` for the procedures it runs more than twice (release,
+      phase close, deploy watch).
+- [ ] `docs/runbooks/` with the template; `ops/` scripts that read first and
+      act only with `--apply`.
+- [ ] A backlog and a plan file the rules name; a `notes/` directory (and
+      `notes/status/`), git-ignored.
+- [ ] `.gitignore` for `.claude/settings.local.json` and the notes.
+- [ ] GitHub: rebase-only merging, branches deleted on merge, a `main`
+      ruleset where the plan allows one, the automation App installed.
+
+**On the workstation** (`workstation.md` is the list)
+- [ ] The handbook cloned at `~/repos/handbook`, on `main`, imported from
+      `~/.claude/CLAUDE.md`.
+- [ ] `tools/claude-settings.sh --apply` run; `config.env` copied from the
+      example and edited.
+- [ ] An SSH key for GitHub, the GitHub App's env file and key, `gh`
+      logged in; the linters the commit check uses (`shellcheck`, `jq`,
+      `gitleaks`, `terraform`).
+- [ ] tmux with the window-list lines of `sessions-driver.md`, the `cs`
+      shell function, the store served.
+- [ ] The repository's timers for its scheduled checks.
+
+## Adapting it
+
+Keep the five ideas; change the nouns. The organisation name, the push tool's
+App, the production targets and the project's own docs are the parts that are
+yours; the handbook's rules, roles and tools take them from `config.env`,
+`ops/project.env` and `.claude/roles/project.json` so they hold nothing of
+any one project.

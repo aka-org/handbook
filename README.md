@@ -79,6 +79,7 @@ it.
 | File | What it holds |
 |---|---|
 | [CLAUDE.md](CLAUDE.md) | the core, imported by `~/.claude/CLAUDE.md`, and the table of area pages |
+| [OVERVIEW.md](OVERVIEW.md) | the whole method in one read, for someone outside: workflow, enforcement, knowledge, settings layers, tools, parallelism, cost, and what a repository needs to join (not imported: read to understand or copy the method) |
 | [writing.md](writing.md) | comments and docstrings; data provenance; data files |
 | [git.md](git.md) | commits, pull requests, releases, branches and worktrees, dependencies, ignore patterns |
 | [operations.md](operations.md) | runbooks (the convention and template), expected events, secrets, infrastructure changes, runtime upgrades |
@@ -98,4 +99,7 @@ it.
 ## Changing it
 
 A pull request, as in any aka-org repository ([git.md](git.md)). A rule
-that only one project needs goes in that project's `CLAUDE.md` instead.
+that only one project needs goes in that project's `CLAUDE.md` instead. A
+change to what [OVERVIEW.md](OVERVIEW.md) describes (a role, a layer, a tool,
+a number it quotes, the joining checklist) updates it in the same pull
+request; it holds nothing project-private or personal.
