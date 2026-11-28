@@ -20,8 +20,12 @@ nothing but the driver. A round:
    overview, not a relay: sessions order their own slot, claims and
    dependencies through the state; the driver drafts plans and briefs with
    the owner, decides the order and the start of sessions, watches usage,
-   and tells the owner what changed. One Monitor on `events.log` (30 min
-   cap, re-armed) is for an event that can't wait.
+   and tells the owner what changed. **On its first turn** it arms its
+   watch: `tools/state.sh watch` as a background Bash command (not a
+   Monitor, whose 30-minute cap costs a turn per re-arm). It ends at the
+   next new `blocked-command`, `clash`, `stop`, `pr-merged` or
+   `release-out` line, one turn per event and none in between; the driver
+   handles it and arms the watch again.
 2. Stop a session that has met its "Done when" (and close it, if
    temporary) or reached its budget; when the owner means to merge its
    pull request at once, leave it running until the merge and its own
@@ -97,7 +101,8 @@ the handbook's checkout up to date first (only when clean and on `main`).
   restarts a session on a new conversation (a new `--session-id`, first
   prompt "read the brief and your status file, and continue") and records
   the new ID in place of the old, so later runs resume the fresh one. It
-  works only when the session isn't running, and says so otherwise; the
+  stops a running session first, after a yes at the terminal (without a
+  terminal, as from the driver's tool call, it refuses and names `--stop`); the
   old transcript stays on disk. Restart the driver fresh at a phase
   boundary.
 - **Role and model** come from the brief: a `Role: driver|ops|worker`
@@ -106,10 +111,11 @@ the handbook's checkout up to date first (only when clean and on `main`).
   `Model: opus|sonnet|haiku` line overrides the role's model (Opus for
   the driver and workers, Sonnet for ops).
 - **Several projects**: one tmux session each; `Ctrl-b s` lists them and
-  switches. On the workstation, `cs [project dir] [NAME...]` (a function
-  in `~/.bashrc`) runs the launcher on the given project or the current
-  directory's; a project may also keep a one-line call of it (its docs
-  name it). The repositories and their projects: [repos.md](repos.md).
+  switches. `--help` prints the launcher's header. On the workstation,
+  `cs [project] [NAME...]` (a function in `~/.bashrc`) runs the launcher on
+  the given project, the current directory's, or from any other directory
+  the one whose notes hold NAME's brief (`cs R-site2`, `cs pokechamps`); a
+  project may also keep a one-line call of it (its docs name it). The repositories and their projects: [repos.md](repos.md).
 - **A second project** needs only its `notes/` with briefs (and, for
   rights per role, its `.claude/roles/`); nothing in the launcher changes.
 
@@ -158,7 +164,10 @@ housekeeping is a prompt the owner approves, not a command the owner
 types; a worker's `--apply` is denied outright, so a unit that ends in one (a
 project's workstation installer, say `ops/checks/install.sh --apply`) is
 given to `ops`: the driver writes `Role: ops` in that brief; `ops` is also asked before a `--force-with-lease` push, for
-rebasing a closed session's branch. The driver runs the launcher's
+rebasing a closed session's branch. Every role records and reads the
+shared state (`state.sh` event, tail, watch, wait, claim, slot who) without a
+prompt, and runs a project's `slot_job` scripts through the heavy slot; any
+other job in the slot prompts. The driver runs the launcher's
 `--detach`, `--stop` and `--list` and edits only the notes. Nobody merges -- the owner does. These rules prevent
 mistakes, not misuse: every session runs as the same user with the same
 keys, and a rule matches the command's text, not every way of running the

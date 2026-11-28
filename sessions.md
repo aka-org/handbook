@@ -20,7 +20,11 @@ the launcher and the rights machinery are in
   watches for the merge itself, with a bounded wait of its own: a
   Monitor until-loop on `gh pr view <n> --json state -q .state`, about
   60 s per check, up to about 2 hours. On `MERGED` it cleans up and records a
-  `pr-merged` event; on time-out it records a `note` and carries on.
+  `pr-merged` event; on time-out it records a `note` and carries on. The
+  cleanup is one command per call -- `git worktree remove`, then `git branch
+  -D` -- each of which prompts; a chain is refused whole by the first rule it
+  hits. No `git push --delete`: the repositories delete a merged branch on
+  GitHub themselves.
 - **Closed**: a temporary session whose brief's "Done when" is met. It
   never runs again. Its status file's first line ends in `-- closed`,
   and its last update says why. The launcher gives it no window. Its
@@ -99,11 +103,21 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
   claims), `blocked-command` (command and reason; an auto-mode refusal
   has no prompt, so nobody else sees it) and `clash`. One line each, read
   with `state.sh tail`.
+- **A refused command**: an auto-mode refusal is logged by a
+  `PermissionDenied` hook, with no step of yours. A deny rule's refusal
+  ("has been denied") you record: the rules match a command's whole text,
+  so write the detail with the Write tool and run `state.sh event
+  blocked-command --file <that file>`. If that is refused too, ask the owner
+  in your window. A refused command is never sent again unchanged: the same
+  rule decides it the same way.
 - **Heavy jobs**: one at a time, through the slot:
   `state.sh slot run heavy -- <job>`, started as a background Bash command.
   It waits in the kernel while another session holds the slot, without a
   model turn, and runs the job when free; a session that dies frees it.
-  `state.sh slot who` names the holder.
+  `state.sh slot who` names the holder. The job is a checked-in script the
+  project lists in its `slot_job` list (`.claude/roles/project.json`), run
+  without a prompt; never a script written for the occasion, which auto
+  mode judges fresh each time and has refused.
 - **Dependencies**: a unit that needs another session's pull request or
   release waits with `state.sh wait pr-merged '#<n>'` (or `release-out`)
   as a background Bash command, no model turn per check.

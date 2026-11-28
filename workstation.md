@@ -53,7 +53,9 @@ passes everything else to it (`cs --stop ops`, `cs ~/repos/pokechamps
 --fresh driver`, `cs ops`). Its first argument is the project only when
 it is a directory that holds `notes/`, or a path containing a `/`;
 otherwise it is an option or a session name (a bare `ops` is the session,
-not the folder `ops/` of the current project):
+not the folder `ops/` of the current project). Outside a project the
+launcher finds it from the session name or the project's name (`cs R-site2`,
+`cs pokechamps`):
 
 ```bash
 cs() { local d=.; case "${1:-}" in */*) [ -d "$1" ] && { d=$1; shift; } ;; ?*) [ -d "$1/notes" ] && { d=$1; shift; } ;; esac; SESSIONS_CMD=cs ~/repos/handbook/tools/sessions.sh "$d" "$@"; }
