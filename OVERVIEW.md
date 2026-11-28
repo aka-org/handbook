@@ -142,7 +142,7 @@ the push tool) is read by our scripts and is not a Claude Code layer.
 | `tools/sessions.sh` | the launcher: one tmux window per brief, the role's settings, resume or `--fresh`, `--stop`, `--list` |
 | `tools/state.sh` | shared state: heavy-job slot, event log, claims, the driver's watch |
 | `tools/waiting.py`, `usage.sh`, `usage-sessions.py` | what waits on the owner; context and plan usage; tokens per session from the transcripts |
-| `tools/statusline.sh`, `tmux-mark.sh` | the status line (context, plan use); the tab colours: red a question, pale green a finished turn, pale yellow a fresh start due |
+| `tools/statusline.sh`, `tmux-mark.sh` | the status line (context, plan use); the tab colours: red a question, pale yellow a fresh start due, pale green a finished turn not yet looked at (in that order of precedence) |
 | `tools/commit-check.py`, `role-tests.py`, `status-time.py` | the checks above |
 | `tools/claude-settings.sh`, `automode.py`, `config.sh` | apply the shared settings; fill auto mode's text; read `config.env` |
 | `tools/ghpr` | push a branch and open its pull request as a GitHub App (never merges, never pushes `main`) |
