@@ -27,7 +27,7 @@ its setup step.
 
 [claude/settings.json](claude/settings.json) is the part of
 `~/.claude/settings.json` every session shares: the status line, the
-hooks (the tmux mark on a waiting window; they add to whatever a project's
+hooks (the tmux marks on a waiting window and a finished turn; they add to whatever a project's
 own settings run), the plugins, and auto mode's description of the
 environment (`autoMode.environment`: the organisation, the projects, what
 is production and what is sensitive). That text is a template: its
