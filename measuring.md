@@ -69,3 +69,37 @@ reaches every similar case, plain-language explaining) are in
   - reads every user-facing sentence, the API's readers of its output,
     and every constant;
   - lists first what was swept and what wasn't.
+- **A review runs one area per unit, in these passes**, the area's review
+  file listing them in order (the project keeps its checklists of known bug
+  kinds and its scan scripts in its own docs):
+  1. *What was swept*: the code, the pages and routes that read it, the
+     constants, the docs, what was measured, what is deliberately not
+     covered; then the backlog items the area overlaps, quoted.
+  2. *Bugs and gaps*, read from the code, not the docs, against the
+     project's list of bug kinds. Each finding with named cases and how
+     often it fires on real input.
+  3. *The data*: run the rules over what is published and over real input,
+     not only through the code paths. A rule added later doesn't repair
+     what was published before it: check the history it should cover. A
+     source's quirks are measured, not assumed.
+  4. *Duplication, dead code, layers*: unattended scans; a refactor proves
+     its output identical. After any removal run every scan over the whole
+     repository: a cut can break a script no area check runs.
+  5. *Comments* against [writing.md](writing.md): what and why, no history,
+     no stale names or numbers.
+  6. *Docs against the code*: every claim and number in the design docs and
+     the player-facing pages still true; each threshold classified.
+  7. *Page coherence*: for each page the area feeds, follow every number
+     shown to its source. One page reads one source, window and cutoff for
+     one idea; areas reviewed one at a time miss contradictions across
+     areas on one page.
+  8. *Tests to raise*, then *decisions for the owner*, each with its
+     options and a recommendation, then what was decided and the commits.
+- **Running a review with less attention**: the scans and data checks run
+  unattended; a session can draft an area's review (sweep, findings with
+  measurements, no code changes) while the owner reads the earlier
+  drafts; a session applies the owner's decisions afterwards. The findings
+  that mattered most came from interactive digging ("that's odd, measure
+  it"), and checking published data and pages found more than reading
+  code, so a draft's findings are checked against the code and the data
+  before they reach the owner.
