@@ -81,7 +81,7 @@ def build(role, fragment=None, env=None):
     hb = config_value("HANDBOOK_DIR", "~/repos/handbook")
     def tool(name):
         return sorted({hb + "/tools/" + name, hb.replace("~", home, 1).replace("$HOME", home, 1) + "/tools/" + name})
-    lists = {"push_tool": [config_value("PUSH_TOOL", "~/repos/gcp-infra/tools/ghpr")], "home": [home],
+    lists = {"push_tool": [config_value("PUSH_TOOL", "~/repos/handbook/tools/ghpr")], "home": [home],
              "launcher": tool("sessions.sh"), "state": tool("state.sh")}
     sources = [common.get("lists", {})]
     frag = load(fragment) if fragment and Path(fragment).exists() else {}

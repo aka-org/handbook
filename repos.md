@@ -9,7 +9,7 @@ branches and are not listed here.
 |---|---|---|---|---|
 | `pokechamps` | the site (VGC Rival): engine, API, web, the sync/teams/reports jobs, its Helm chart | pokechamps | aka-org, private | active |
 | `handbook` | how work is done in every repository: this page, the rules every session loads, the sessions' tools | all | aka-org, private | active |
-| `gcp-infra` | Google Cloud infrastructure as Terraform, `<project>/<environment>/<stage>/`; the shared GitHub workflows and `tools/ghpr` | all (pokechamps today) | aka-org, public | active |
+| `gcp-infra` | Google Cloud infrastructure as Terraform, `<project>/<environment>/<stage>/`; the shared GitHub workflows | all (pokechamps today) | aka-org, public | active |
 | `terraform-google-project` | Terraform module: a Google Cloud project with its service accounts, buckets, APIs and GitHub Actions identity | all | aka-org, public | active (used by gcp-infra) |
 | `terraform-google-network` | Terraform module: a VPC, its subnets, firewall rules and Cloud NAT | all | aka-org, public | active (used by gcp-infra) |
 | `terraform-google-gke` | Terraform module: a GKE cluster (Autopilot or Standard) | all | aka-org, public | active (used by gcp-infra) |

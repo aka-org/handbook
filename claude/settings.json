@@ -123,7 +123,7 @@
       "**CI/CD deploy targets**: a merged release tags vX.Y.Z; Cloud Build (build project) builds the images and deploys them with Helm to the GKE cluster `{{PROD_CONTEXT}}` ({{PROD_REGION}}) after the owner approves; GitHub Actions run checks, and gcp-infra's Terraform applies after its environment reviewer approves",
       "**Network posture**: production behind Cloudflare; the GKE control plane reached only through its DNS endpoint with IAM",
       "**Host containment**: the owner's workstation (WSL 2, Debian 12) with the owner's own credentials; no sandbox -- several Claude sessions run in tmux, each in its own git worktree",
-      "**Source control**: the `aka-org` GitHub repositories over SSH (`~/.ssh/config` names the key); sessions push work branches and open pull requests with `~/repos/gcp-infra/tools/ghpr`",
+      "**Source control**: the `aka-org` GitHub repositories over SSH (`~/.ssh/config` names the key); sessions push work branches and open pull requests with `~/repos/handbook/tools/ghpr`",
       "**Trusted internal domains**: {{SITE_HOST}}, {{CDN_HOST}}, github.com/aka-org",
       "**Trusted cloud buckets**: `{{CDN_HOST}}` (the published data, public read; written only by the production jobs), the Terraform state buckets of the two projects (written only by Terraform)",
       "**Key internal services**: {{AUTOMODE_SERVICES}}; a local minikube cluster for development",
@@ -136,7 +136,7 @@
       "### User-specific",
       "**Primary use of Claude Code**: {{AUTOMODE_USE}} and the shared handbook",
       "**Trusted repos**: {{DIRS}}, {{REPOS_DIR}}/gcp-infra, {{REPOS_DIR}}/handbook, {{REPOS_DIR}}/terraform-google-*, and their worktrees {{REPOS_DIR}}/<repo>-<name>",
-      "**Org-specific CLIs**: `~/repos/gcp-infra/tools/ghpr` (push a branch and open its pull request as the aka-org-automation App); an operational script (`ops/*.sh` of any project) that changes anything is a dry run unless given `--apply`",
+      "**Org-specific CLIs**: `~/repos/handbook/tools/ghpr` (push a branch and open its pull request as the aka-org-automation App); an operational script (`ops/*.sh` of any project) that changes anything is a dry run unless given `--apply`",
       "Routine work happens under the {{REPOS_DIR}}/ prefix"
     ]
   }
