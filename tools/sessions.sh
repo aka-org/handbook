@@ -265,13 +265,13 @@ pane_has_claude() {
 
 # The tmux window of a session: "<window id> session|note <pane pid>", empty
 # when none. Windows are found by id: a waiting one's name carries a leading
-# "!". A window counts as `session` only while its pane runs a claude
+# "!" or "+". A window counts as `session` only while its pane runs a claude
 # process; a note window, or the shell left behind by a session that
 # exited, is `note`.
 find_window() {
   local wid ph pid
   read -r wid ph pid < <(tmux list-windows -t "$TMUX_SESSION" -F '#{window_id} #{window_name} #{@placeholder} #{pane_pid}' 2>/dev/null \
-    | awk -v n="$1" '{ w = $2; sub(/^!/, "", w) } w == n { print $1, ($3 == "1" ? "note" : "session"), $4; exit }')
+    | awk -v n="$1" '{ w = $2; sub(/^[!+]/, "", w) } w == n { print $1, ($3 == "1" ? "note" : "session"), $4; exit }')
   [ -n "$wid" ] || return 0
   if [ "$ph" = session ] && [ -z "$(pane_has_claude "$pid")" ]; then ph=note; fi
   echo "$wid $ph $pid"

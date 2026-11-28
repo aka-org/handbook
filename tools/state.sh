@@ -47,7 +47,7 @@
 #   events.log       append-only: <time> <session> <kind> <detail>
 #   claims.tsv       session, repo, branch, paths, since; edited under claims.lock
 # The session name is --as, else $STATE_SESSION, else the tmux window's name
-# without its "!" mark, else "unknown". A claim whose session is no longer in
+# without its "!" or "+" mark, else "unknown". A claim whose session is no longer in
 # `claude agents --json` is ignored and dropped (STATE_LIVE_CMD replaces that
 # command in tests: it prints one session name per line). Granting nothing:
 # state records facts; it never approves a permission, merge or deploy.
@@ -77,7 +77,7 @@ touch "$LOG" "$CLAIMS"
 
 me=${SESSION_ARG:-${STATE_SESSION:-}}
 if [ -z "$me" ] && [ -n "${TMUX_PANE:-}" ]; then
-  me=$(tmux display-message -p -t "$TMUX_PANE" '#{window_name}' 2>/dev/null); me=${me#!}
+  me=$(tmux display-message -p -t "$TMUX_PANE" '#{window_name}' 2>/dev/null); me=${me#[+!]}
 fi
 me=${me:-unknown}
 now() { date '+%F %R %Z'; }

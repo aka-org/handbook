@@ -77,6 +77,16 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/repos/handbook/tools/tmux-mark.sh done"
+          }
+        ]
+      }
     ]
   },
   "enabledPlugins": {

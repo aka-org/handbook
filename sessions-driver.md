@@ -124,14 +124,16 @@ the handbook's checkout up to date first (only when clean and on `main`).
 
 - **The window list**: a session that needs a choice in its own window --
   a permission prompt, a question dialog, an MCP server asking for input --
-  has its tmux window marked `!`, drawn white on red by `~/.tmux.conf`
-  (a question as it opens, by a `PreToolUse` hook on AskUserQuestion; a
-  permission prompt after about 6 s)
-  ([tools/tmux-mark.sh](tools/tmux-mark.sh), run by the `Notification`
-  hook; the `UserPromptSubmit` and `PostToolUse` hooks clear it, in
-  [claude/settings.json](claude/settings.json)). A finished turn or a
-  report doesn't mark a window: the session records it (sessions.md,
-  "Recording state"), and the driver tells the owner.
+  has its tmux window marked `!`, drawn white on red by `~/.tmux.conf` (a
+  question as it opens, by a `PreToolUse` hook on AskUserQuestion; a
+  permission prompt after about 6 s, by the `Notification` hook). A
+  session whose turn has ended -- its answer is on screen, it waits for the
+  next prompt -- is marked `+` (the `Stop` hook). Typing in the window or
+  the session's next tool call clears either mark
+  ([tools/tmux-mark.sh](tools/tmux-mark.sh), hooks in
+  [claude/settings.json](claude/settings.json)). The session also records
+  what matters in its status file and the event log (sessions.md,
+  "Recording state").
 - **The owner's list**: [tools/waiting.py](tools/waiting.py) `<project dir>`
   merges the open sessions' "Waiting on the user" sections into one list,
   a block per session with the file's age, the oldest first, and flags
@@ -189,4 +191,33 @@ before allow, `*` over any characters, a command split on `&&`, `||`, `;`,
 env (`--fragment`, `--env`). The handbook's commit check runs it whenever
 a role file or either script is staged; a rule change gets its cases in the
 same commit.
+
+## The owner's practice
+
+What costs the plan's usage, measured on this workstation's transcripts
+(the numbers: pokechamps' `notes/research/seamless.md`, unit 2):
+
+- **Every model call re-reads the session's whole context**, and a call is
+  each tool step, not each prompt: a session's context grows from ~45k at a
+  fresh start to 300k+ after a few hundred steps (the status line's `ctx`).
+- **A pause over an hour** loses the cache: the next call re-sends the
+  whole context (43 of 44 such calls in a week). Under an hour costs nothing.
+- **Change requests in one batch.** Each request is a call at the
+  session's full context. Give the details in the brief or on a mock
+  before the build; when reviewing, write the notes into one file and send
+  one message ("apply notes/X.md"); a polish round on a large session
+  goes to a fresh, small one.
+- **Questions before a brief**: what the owner can answer without
+  reading code is settled with the driver before the brief; what needs
+  looking into is the new session's unit 0, asked in its window in one
+  batch before it builds.
+- **Commands whose output no session needs** run in a separate terminal;
+  `! <command>` in a session costs no call, but its output joins the
+  context for good. Ask for short outputs.
+- **Questions to sessions are numbered**, so each answer names its number.
+- **Checks of production** run as the project's scheduled checks
+  (operations.md, "Expected events"), never as an agent's loop.
+- **A rule a session keeps missing becomes a tool**: a check, a hook, a
+  role rule or the launcher's first prompt. A prose rule read once at the
+  start competes with everything after it.
 
