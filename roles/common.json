@@ -278,5 +278,19 @@
       "Bash({state} slot run heavy -- {slot_job} *)"
     ]
   },
-  "disableClaudeAiConnectors": true
+  "disableClaudeAiConnectors": true,
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/repos/handbook/tools/bg-check.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
 }

@@ -25,8 +25,9 @@ nothing but the driver. A round:
    dependencies through the state; the driver drafts plans and briefs with
    the owner, decides the order and the start of sessions, watches usage,
    and tells the owner what changed. **On its first turn** it arms its
-   watch: `tools/state.sh watch` as a background Bash command (not a
-   Monitor, whose 30-minute cap costs a turn per re-arm). It ends at the
+   watch: `~/repos/handbook/tools/state.sh watch` as a background Bash command
+   (`run_in_background`, never a trailing `&`, which is untracked and a hook
+   refuses; not a Monitor, whose 30-minute cap costs a turn per re-arm). It ends at the
    next new `blocked-command`, `clash` or `handoff` line, one turn per event
    and none in between; the driver handles it and arms the watch again.
    Merges, releases and stops are the sessions' own reports in their status
