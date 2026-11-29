@@ -134,7 +134,7 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
   answered, unless the owner set `askUserQuestionTimeout`.
 - **The event log**: `state.sh event KIND detail` for `pr-merged` (after the
   merge watch and the cleanup), `release-out`, `stop` (also drops your
-  claims), `handoff` (see "Starting, stopping, resuming"), `blocked-command` (command and reason; an auto-mode refusal
+  claims), `handoff` and `near-handoff` (see "Starting, stopping, resuming"), `blocked-command` (command and reason; an auto-mode refusal
   has no prompt, so nobody else sees it) and `clash`. One line each, read
   with `state.sh tail`.
 - **A refused command**: an auto-mode refusal is logged by a
@@ -188,9 +188,13 @@ The driver's side (who starts and stops, the launcher's forms) is in
   for uncommitted files first.
 - **Every model call re-reads the whole context** (a call is each tool
   step), so a unit ends and the next starts fresh once the context is large:
-  a hook adds a note at 120k tokens ("plan to finish this unit") and at 150k
-  ("finish the current step, commit, write Next in the status file, record
-  `state.sh event handoff <what is done, what is next>`, end your turn").
+  a hook adds a note at 120k tokens ("plan to finish this unit") and records
+  a `near-handoff` event (once per session; the driver's watch reports it, so
+  the owner is asked to plan the refresh), and at 150k adds
+  ("finish the current step, commit, write Next in the status file, trim the
+  status file under 6 KB with history to the proposals or the archive, record
+  `state.sh event handoff <what is done, what is next>`, end your turn";
+  `state.sh event handoff` warns when the file is still over 6 KB).
   Never forced, never mid-step. The driver's watch restarts the session
   fresh (`--stop`, then `--detach --fresh`); with no driver the window is
   marked and the owner runs `cs --fresh NAME`. A session never restarts

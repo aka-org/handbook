@@ -28,8 +28,12 @@ nothing but the driver. A round:
    watch: `~/repos/handbook/tools/state.sh watch` as a background Bash command
    (`run_in_background`, never a trailing `&`, which is untracked and a hook
    refuses; not a Monitor, whose 30-minute cap costs a turn per re-arm). It ends at the
-   next new `blocked-command`, `clash` or `handoff` line, one turn per event
-   and none in between; the driver handles it and arms the watch again.
+   next new `blocked-command`, `clash`, `handoff` or `near-handoff` line (never
+   the driver's own lines), one turn per event and none in between; the driver
+   handles it and arms the watch again. A `near-handoff` line means a session
+   passed 120k tokens of context: the driver asks the owner then, and plans
+   the refresh at the session's next step boundary (a unit's end), so the
+   handoff at 150k is not found by surprise.
    Merges, releases and stops are the sessions' own reports in their status
    files, read at the driver's next round. A `handoff` line means a session
    reached 150k tokens of context and ended its turn with its status file

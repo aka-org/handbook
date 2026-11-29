@@ -64,8 +64,14 @@ with tempfile.TemporaryDirectory() as tmp:
     o = note(125)
     check("note at 120k", "finish the current unit" in o)
     check("the note is not repeated", note(126) == "")
+    ev = (tmp / "st" / "proj" / "coord" / "events.log")
+    check("a note at 120k records one near-handoff event", ev.exists() and ev.read_text().count(" near-handoff ") == 1)
+    (tmp / "st" / "proj" / "ctxnotes" / "abc.120").unlink()
+    note(125, "driver")
+    check("the driver's own note records no event", ev.read_text().count(" near-handoff ") == 1)
     o = note(155)
     check("handoff note at 150k names the event", "state.sh event handoff" in o)
+    check("the 150k note says to trim the status file", "under 6 KB" in o)
     (tmp / "st" / "proj" / "ctxnotes" / "abc.150").unlink()
     o = note(155, "driver")
     check("the driver's note asks for a restart, not an event", "restart the driver fresh" in o and "event handoff" not in o)
@@ -73,7 +79,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # driver-tick on an empty project: silent; then a new event line
     proj = tmp / "proj"; (proj / "notes/status").mkdir(parents=True)
     subprocess.run(["git", "init", "-q", str(proj)])
-    coord = tmp / "st" / "proj" / "coord"; coord.mkdir(parents=True)
+    coord = tmp / "st" / "proj" / "coord"; coord.mkdir(parents=True, exist_ok=True)
     (coord / "events.log").write_text("2026-11-30 10:00 EET a note old\n")
     tick = lambda: subprocess.run([sys.executable, str(HERE / "driver-tick.py"), str(proj)], capture_output=True, text=True, env=env).stdout
     tick()
