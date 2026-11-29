@@ -96,15 +96,21 @@ settings.
 
 ### Agent types
 
-The Agent tool lists each type's description in every first call. Kept:
-`general-purpose`, `Explore` (searches), `web-fetch` (the only page reader a
-role has), and for the driver `claude-code-guide`. Denied for the worker and
-the driver: `statusline-setup` (edits the status line, owner's setting),
-`claude` (a catch-all; the same work goes to `general-purpose`) and `Plan`
-(the planning sub-agent; plan mode, which a session enters itself, is a
-different thing and is untouched). The three cost 0.2k tokens, so this is
-reversible and small; the types used in 14 days were `web-fetch` (68),
-`general-purpose` (12) and `claude-code-guide` (7), none of the denied.
+The Agent tool lists each type's description in every first call. Each type
+was read against this work (30 Nov), with its use over 14 days:
+
+| Type | What it is | Use in 14 days | Verdict |
+|---|---|---|---|
+| `general-purpose` | any multi-step task or search, all tools | 12 | kept |
+| `Explore` | read-only search across many files | 0 | kept: the big files (backlog, `docs/`) are searched this way and it costs only its description |
+| `web-fetch` | the only page reader a role has (no WebFetch tool) | 68 | kept |
+| `claude-code-guide` | answers questions about Claude Code and the API | 4 | kept for the driver, which sets the sessions up |
+| `Plan` | a read-only sub-agent that designs an implementation plan and returns it | 0 | denied for worker and driver: a spawn starts cold and re-reads what the session already knows, the brief already carries the design, and a large design question goes to `general-purpose` with the question. Plan *mode*, entered by the session itself, is a different thing and untouched. Worth a trial if a design task is too big for a session's own context |
+| `claude` | a catch-all identical in reach to `general-purpose`; the fleet view's default | 0 | denied: a duplicate |
+| `statusline-setup` | edits the status line setting | 0 | denied: the owner's setting |
+
+The three denied cost 0.2k tokens in every first call, so the choice is
+small and reversible: remove the `Agent(<type>)` line from the role file.
 
 A procedure run more than twice becomes a skill.
 ([planning.md](planning.md))
