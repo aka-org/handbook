@@ -338,7 +338,7 @@ role_settings() {
 # What a fresh start's first prompt adds per role: the driver arms its watch
 # first (sessions-driver.md, "The driver's round", step 1), a rule a fresh
 # driver has missed when it only read it.
-first_extra() { [ "$1" = driver ] && printf ' First, start tools/state.sh watch as a background Bash command, and start it again after each event.'; }
+first_extra() { [ "$1" = driver ] && printf ' First, start %s/tools/state.sh watch as a background Bash command, and start it again after each event.' "$HANDBOOK"; }
 says_closed() { head -1 "$MAIN/notes/status/$1.md" 2>/dev/null | grep -qiE -- '-- *closed *$'; }
 # Retired: the status file says closed and the session is a temporary one.
 # The sessions named driver (standing) and ops (on demand) are only ever
@@ -455,7 +455,8 @@ cap_ok() {
 # 3.7 bytes a token): say so, so it is trimmed before the start, not after.
 warn_size() {
   local f=$1 max=$2 what=$3 n
-  n=$(wc -c < "$f" 2>/dev/null) || return 0
+  [ -f "$f" ] || return 0
+  n=$(wc -c < "$f") || return 0
   [ "$n" -le "$max" ] || say "$name: $what is $((n / 1000)) KB (over $((max / 1000)) KB, about $((n * 10 / 37 / 1000))k tokens at every start): trim it ($what: sessions-driver.md, 'The owner's practice')" >&2
 }
 
