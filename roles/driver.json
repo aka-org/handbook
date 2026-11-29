@@ -57,6 +57,9 @@
       "Bash({path}* --apply*)",
       "Bash({git} commit*)",
       "Bash({git} push*)"
+    ],
+    "ask": [
+      "Bash({launcher} *--stop-tasks*)"
     ]
   },
   "hooks": {

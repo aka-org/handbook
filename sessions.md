@@ -194,6 +194,12 @@ The driver's side (who starts and stops, the launcher's forms) is in
 - **A release is its own unit**, done by the session that built it, started
   fresh from its status file; `ops` only for a release that batches several
   sessions' pull requests or needs production writes a worker is denied.
+- **At a handoff or a stop, stop your own background tasks first** and name
+  them in the status file (a dev server, a watch you started, `pr-watch.sh`
+  once its pull request is done): a session with a background task makes
+  Claude Code ask "exit anyway?", and the launcher's `--stop` then refuses.
+  A server the owner reviews runs in its own tmux window (the project's
+  devenv), never as a session's child.
 - **Resume a stopped session only within about an hour of its stop, and
   for the same unit.** Otherwise start it fresh. A resumed session after
   the cache has expired re-reads its whole conversation as fresh input.
