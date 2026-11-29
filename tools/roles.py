@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds a session's settings file (permission rules) for one role.
+"""Builds a session's settings file (permission rules, hooks) for one role.
 
 usage: roles.py ROLE [--project-fragment FILE] [--env FILE] [--compact]
 
@@ -16,6 +16,12 @@ Writes the merged JSON to stdout, for `claude --settings`. It reads:
   FRAGMENT            the project's own part: {"lists": {...}, "permissions":
                       {...}}. Its lists add to common's (same name,
                       concatenated); its literal rules join the base's.
+  Any other top-level key of roles/<ROLE>.json or common.json (`hooks`,
+  `disableClaudeAiConnectors`) is written to the settings file as it is; the
+  `hooks` of common and the role join per event. A bare tool name in
+  `permissions.deny` (`Artifact`) removes that tool's definition from the
+  session's context, which is how a role drops the tools it never uses.
+
   ENV                 a project env file (KEY=value lines); PROD_CONTEXT
                       (space-separated kube contexts) becomes the list "ctx".
 
@@ -101,7 +107,19 @@ def build(role, fragment=None, env=None):
                 # a list value may itself name {home}
                 rules.append(rule.replace("{home}", home))
         perms[k] = sorted(set(rules))
-    return {"$comment": base["$comment"], "permissions": {k: perms[k] for k in sorted(perms) if perms[k]}}
+    out = {"$comment": base["$comment"], "permissions": {k: perms[k] for k in sorted(perms) if perms[k]}}
+    # Top-level settings keys the role or common file carries (hooks,
+    # disableClaudeAiConnectors, ...) pass through; the hooks of both join.
+    for src in (common, base):
+        for k, v in src.items():
+            if k in ("$comment", "lists", "permissions", "expand"):
+                continue
+            if k == "hooks":
+                for event, groups in v.items():
+                    out.setdefault("hooks", {}).setdefault(event, []).extend(groups)
+            else:
+                out[k] = v
+    return out
 
 
 if __name__ == "__main__":
