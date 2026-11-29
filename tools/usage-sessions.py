@@ -32,6 +32,12 @@ percentages (tools/usage.sh) are the subscription's own and cannot be
 derived from these tokens: cache reads and writes are weighed
 differently, and the weights are not in the transcripts.
 
+--flow prints instead how each session's context ran (see `flow` below): per
+session the fresh-start cost, the context at each unit's end, handoff and
+stop, the cold resumes, the ticks, and the calls past the break-even line,
+then the rule they test. With NAME... and --line it prints the one line a
+session pastes into its status file's Usage at a stop.
+
 Reads: the transcripts, the launcher's record, config.sh's STATE_DIR.
 Writes: nothing.
 """
@@ -81,12 +87,171 @@ def read_responses(path: str, since, until) -> dict:
     return seen
 
 
+COLD_GAP_MIN = 60       # the cache's lifetime: a call after a longer gap re-writes the context
+WRITE_X = 2.0           # a cache write costs about 2 x a plain input token (1-hour cache); a read 0.1 x
+READ_X = 0.1
+EDIT_TOOLS = ("Edit", "Write", "NotebookEdit", "MultiEdit")
+COMMIT = re.compile(r"(?:^|&&|;|\n|\|\|)\s*git(?:\s+-C\s+\S+)?\s+commit\b")
+HANDOFF = re.compile(r"(?:^|&&|;|\n|\|\|)\s*\S*state\.sh\b[^;&\n]*?\bevent\s+handoff\b")
+STOP = re.compile(r"(?:^|&&|;|\n|\|\|)\s*\S*state\.sh\b[^;&\n]*?\bevent\s+stop\b")
+
+
+def read_flow(path: str) -> dict:
+    """One transcript's flow: the calls (context in tokens, tools used), the
+    gaps over COLD_GAP_MIN and the cache-write they cost, the [tick] prompts.
+    Sub-agent responses are left out: their context is their own."""
+    calls: dict[str, dict] = {}
+    order: list[str] = []
+    prev_ts = None
+    cold: list[tuple[float, str]] = []     # (gap minutes, id of the call that paid)
+    pending_gap = None
+    ticks = 0
+    briefed = None          # whether the first prompt is the launcher's "Read notes/next_agent_brief_..."
+    with open(path) as fh:
+        for line in fh:
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if rec.get("isSidechain"):
+                continue
+            t = rec.get("type")
+            ts = rec.get("timestamp")
+            if t not in ("user", "assistant") or not ts:
+                continue
+            when = parse_time(ts)
+            if prev_ts is not None and (when - prev_ts).total_seconds() > COLD_GAP_MIN * 60:
+                pending_gap = (when - prev_ts).total_seconds() / 60
+            prev_ts = when
+            msg = rec.get("message")
+            if not isinstance(msg, dict):
+                continue
+            if t == "user":
+                c = msg.get("content")
+                text = c if isinstance(c, str) else " ".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text") if isinstance(c, list) else ""
+                if briefed is None:
+                    briefed = "next_agent_brief" in text
+                if text.startswith("[tick]"):
+                    ticks += 1
+                continue
+            use = msg.get("usage")
+            if not use:
+                continue
+            key = msg.get("id") or rec.get("uuid")
+            d = calls.get(key)
+            if d is None:
+                d = calls[key] = {"in": 0, "cw": 0, "cr": 0, "tools": [], "cmds": [], "end": False, "t": when}
+                order.append(key)
+                if pending_gap is not None:
+                    cold.append((pending_gap, key))
+                    pending_gap = None
+            d["in"] = max(d["in"], int(use.get("input_tokens") or 0))
+            d["cw"] = max(d["cw"], int(use.get("cache_creation_input_tokens") or 0))
+            d["cr"] = max(d["cr"], int(use.get("cache_read_input_tokens") or 0))
+            if msg.get("stop_reason") == "end_turn":
+                d["end"] = True
+            for b in msg.get("content") or []:
+                if isinstance(b, dict) and b.get("type") == "tool_use":
+                    d["tools"].append(b.get("name"))
+                    cmd = (b.get("input") or {}).get("command")
+                    if isinstance(cmd, str):
+                        d["cmds"].append(cmd)
+    seq = [calls[k] for k in order]
+    for d in seq:
+        d["ctx"] = d["in"] + d["cw"] + d["cr"]
+    return {"briefed": bool(briefed), "calls": seq, "cold": [(g, calls[k]["cw"]) for g, k in cold], "ticks": ticks}
+
+
+def summarize_flow(fl: dict) -> dict:
+    """The figures of one transcript: fresh-start cost, the context at the end
+    of each unit (a commit), at each handoff and stop, the calls per unit."""
+    calls = fl["calls"]
+    first_edit = next((i for i, d in enumerate(calls) if any(t in EDIT_TOOLS for t in d["tools"])), None)
+    unit_end, unit_len, handoff, stop, last_commit = [], [], [], [], -1
+    for i, d in enumerate(calls):
+        cmds = [re.split(r"<<-?\s*['\"]?\w+", c)[0] for c in d["cmds"]]   # a heredoc's body is text, not a command
+        if any(COMMIT.search(c) for c in cmds):
+            unit_end.append(d["ctx"]); unit_len.append(i - last_commit); last_commit = i
+        if any(HANDOFF.search(c) for c in cmds):
+            handoff.append(d["ctx"])
+        if any(STOP.search(c) for c in cmds):
+            stop.append(d["ctx"])
+    return {"briefed": fl["briefed"], "calls": len(calls), "first_call": calls[0]["ctx"] if calls else 0,
+            "fresh": calls[first_edit]["ctx"] if first_edit not in (None, 0) else None,
+            "max_ctx": max((d["ctx"] for d in calls), default=0),
+            "ctxs": [d["ctx"] for d in calls], "unit_end": unit_end, "unit_len": unit_len,
+            "handoff": handoff, "stop": stop, "cold": fl["cold"], "ticks": fl["ticks"]}
+
+
+def median(xs):
+    xs = sorted(xs)
+    return xs[len(xs) // 2] if xs else 0
+
+
+def break_even(x: float, calls_left: float) -> float:
+    """The context above which restarting fresh beats going on, for `calls_left`
+    more calls: going on costs READ_X x (C - X) a call more than a fresh start
+    that has read X; the restart costs WRITE_X x X once."""
+    return x * (1 + WRITE_X / (READ_X * max(calls_left, 1)))
+
+
+def k(n: float) -> str:
+    return f"{n / 1000:.0f}k"
+
+
+def flow_line(name: str, parts: list[dict], x: float, y: float) -> str:
+    n = sum(p["calls"] for p in parts)
+    ends = [c for p in parts for c in p["unit_end"]]
+    hs = [c for p in parts for c in p["handoff"] + p["stop"]]
+    cold = [c for p in parts for c in p["cold"]]
+    over = sum(1 for p in parts for c in p["ctxs"] if c > y)
+    return (f"flow: {len(parts)} start(s), {n} calls, fresh start {k(median([p['fresh'] for p in parts if p['fresh']]))} "
+            f"(first call {k(median([p['first_call'] for p in parts]))}); ctx at unit ends {'/'.join(k(c) for c in ends) or '-'}; "
+            f"at handoff/stop {'/'.join(k(c) for c in hs) or '-'}; max {k(max(p['max_ctx'] for p in parts))}; "
+            f"cold resumes {len(cold)} ({sum(c for _, c in cold):,} written); ticks {sum(p['ticks'] for p in parts)}; "
+            f"calls past the {k(y)} line {over} of {n}")
+
+
+def flow_report(by_name: dict, line_only: bool) -> None:
+    allparts = [p for ps in by_name.values() for p in ps]
+    starts = [p for p in allparts if p["briefed"] and p["fresh"]]
+    x = median([p["fresh"] for p in starts]) or 40000
+    lens = [u for p in allparts for u in p["unit_len"]]
+    n_unit = median(lens) or 20
+    y = break_even(x, n_unit)
+    if line_only:
+        for name, ps in by_name.items():
+            print(f"{name}: {flow_line(name, ps, x, y)}")
+        return
+    print(f"{'SESSION':<22}{'STARTS':>7}{'CALLS':>7}{'FRESH':>7}{'MAXCTX':>8}{'OVER':>6}{'COLD':>5}{'COLD-WRITE':>12}{'TICKS':>6}  CTX AT UNIT ENDS / HANDOFF+STOP")
+    for name, ps in sorted(by_name.items(), key=lambda kv: -sum(p["calls"] for p in kv[1])):
+        n = sum(p["calls"] for p in ps)
+        cold = [c for p in ps for c in p["cold"]]
+        ends = [c for p in ps for c in p["unit_end"]]
+        hs = [c for p in ps for c in p["handoff"] + p["stop"]]
+        fresh = median([p["fresh"] for p in ps if p["fresh"]])
+        over = sum(1 for p in ps for c in p["ctxs"] if c > y)
+        print(f"{name:<22}{len(ps):>7}{n:>7}{k(fresh):>7}{k(max(p['max_ctx'] for p in ps)):>8}{over:>6}{len(cold):>5}{sum(c for _, c in cold):>12,}"
+              f"{sum(p['ticks'] for p in ps):>6}  {'/'.join(k(c) for c in ends) or '-'} | {'/'.join(k(c) for c in hs) or '-'}")
+    print()
+    fs = sorted(p["fresh"] for p in starts)
+    fc = sorted(p["first_call"] for p in allparts if p["briefed"])
+    print(f"First call of a briefed start: median {k(median(fc))}. Context at the first edit: quartiles {k(fs[len(fs) // 4])} / {k(x)} / {k(fs[3 * len(fs) // 4])} ({len(fs)} starts).")
+    print(f"The rule it tests: a fresh start costs X = {k(x)} of context (median over {len(starts)} briefed starts: the context at the first edit,")
+    print(f"i.e. the first call plus the reads of brief, status file and named files). Going on at context C costs {READ_X} x (C - X) more per call than starting fresh;")
+    print(f"starting fresh costs {WRITE_X} x X once (a cache write). So for L calls to go in the unit, restart when C > X (1 + {WRITE_X / READ_X:.0f} / L).")
+    print(f"The median unit is {n_unit} calls (commit to commit, {len(lens)} units): Y = {k(y)}. At L = 10 calls: {k(break_even(x, 10))}; L = 40: {k(break_even(x, 40))}.")
+    print("A unit's end should fall at the first commit after the context passes Y; OVER counts the calls made past it.")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Tokens per Claude Code session, from the transcripts.")
     ap.add_argument("names", nargs="*")
     ap.add_argument("--project", default=".")
     ap.add_argument("--since")
     ap.add_argument("--until")
+    ap.add_argument("--flow", action="store_true", help="how each session's context ran, and the rule it tests")
+    ap.add_argument("--line", action="store_true", help="with --flow: the one status-file line per named session")
     a = ap.parse_args()
     since = parse_time(a.since) if a.since else None
     until = parse_time(a.until) if a.until else None
@@ -109,6 +274,20 @@ def main() -> int:
         files = [os.path.join(tdir, i + ".jsonl") for i, n in by_id.items() if n in a.names]
     else:
         files = sorted(glob.glob(os.path.join(tdir, "*.jsonl")))
+    if a.flow or a.line:
+        by_name: dict = {}
+        for f in files:
+            if not os.path.exists(f):
+                continue
+            sid = os.path.basename(f)[:-6]
+            part = summarize_flow(read_flow(f))
+            if part["calls"]:
+                by_name.setdefault(by_id.get(sid, sid[:8]), []).append(part)
+        if not by_name:
+            print("no transcripts", file=sys.stderr)
+            return 1
+        flow_report(by_name, a.line)
+        return 0
     rows, total = [], [0] * 5
     for f in files:
         if not os.path.exists(f):

@@ -8,7 +8,7 @@ Updated: <date time zone>   <!-- local time from `date '+%F %R %Z'`, never typed
 - <what, with the commit and the checks that passed on it; at a unit's end: `ctx <k>k at the end` (tools/usage.sh), which sizes the next brief's units>
 
 ## Usage
-<!-- At each stop: `~/repos/handbook/tools/usage.sh --tokens --project ~/repos/<repo> <name>` (a directory: a bare repository name prints zeros) -- fresh input, cache-write, cache-read, output, turns -->
+<!-- At each stop: `~/repos/handbook/tools/usage.sh --tokens --project ~/repos/<repo> <name>` (a directory: a bare repository name prints zeros) -- fresh input, cache-write, cache-read, output, turns; and the same with `--flow --line` -->
 - <date time zone>: <the line it printed>
 
 ## Waiting on the user
