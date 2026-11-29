@@ -10,11 +10,15 @@ printf '#!/bin/sh\necho "[{\\"sessionId\\":\\"idle1\\",\\"status\\":\\"idle\\"},
 tmux -L mm-test new-session -d -s t -n win 'sleep 120' || exit 1
 P=$(tmux -L mm-test list-panes -a -F '#{pane_id}')
 sock=$(tmux -L mm-test display -p '#{socket_path}')
-mark() { local arg=$1 in=${2:-{\}}; echo "$in" | PATH=$T:$PATH TMUX=$sock,1,0 TMUX_PANE=$P "$M" "$arg"; }
+mark() { local arg=$1 in=${2:-{\}}; echo "$in" | MARK_LOG=$T/marks.log PATH=$T:$PATH TMUX=$sock,1,0 TMUX_PANE=$P "$M" "$arg"; }
 name() { tmux -L mm-test display -p -t "$P" '#{window_name}'; }
 mark on; [ "$(name)" = '!win' ]; check "on marks a question" $?
 mark "done"; [ "$(name)" = '+win' ]; check "a question closed with Esc: the turn's end turns '!' into '+'" $?
 mark off; [ "$(name)" = win ]; check "off clears" $?
 mark notify '{"session_id":"idle1"}'; [ "$(name)" = win ]; check "a notification reaching an idle session leaves no '!'" $?
 mark notify '{"session_id":"wait1"}'; [ "$(name)" = '!win' ]; check "a notification to a waiting session marks '!'" $?
+mark off
+mark on '{"hook_event_name":"Notification","notification_type":"permission_prompt","message":"Claude needs your permission"}'
+tail -1 "$T/marks.log" | grep -q $'win -> !win\ton\tNotification permission_prompt  Claude needs your permission'; check "a '!' is logged with the hook's notification type and message" $?
+mark off; tail -1 "$T/marks.log" | grep -q $'!win -> win\toff'; check "the clearing is logged with its action" $?
 exit $bad

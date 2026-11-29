@@ -203,6 +203,9 @@
   },
   "permissions": {
     "deny": [
+      "Agent(Plan)",
+      "Agent(claude)",
+      "Agent(statusline-setup)",
       "Artifact",
       "CronCreate",
       "CronDelete",
@@ -292,5 +295,32 @@
         ]
       }
     ]
-  }
+  },
+  "skillOverrides": {
+    "claude-api": "off",
+    "init": "off",
+    "security-review": "off",
+    "run": "off",
+    "plugin-authoring": "off",
+    "artifact-design": "off",
+    "artifact-diagramming": "off",
+    "artifact-capabilities": "off",
+    "dataviz": "off",
+    "update-config": "off",
+    "keybindings-help": "off",
+    "loop": "off",
+    "schedule": "off",
+    "fewer-permission-prompts": "off",
+    "claude-approvals": "off",
+    "ship-local": "off",
+    "steward": "off",
+    "anthropic-skills:deep-research": "off",
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:skill-creator": "off",
+    "code-review": "user-invocable-only",
+    "simplify": "user-invocable-only"
+  },
+  "disableBundledSkills": true,
+  "syncClaudeAiSkills": false
 }
