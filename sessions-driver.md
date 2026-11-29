@@ -319,7 +319,9 @@ What costs the plan's usage, measured on this workstation's transcripts
   `! <command>` in a session costs no call, but its output joins the
   context for good. Ask for short outputs.
 - **Cost facts** (measured, 29 Nov): a fresh start is ~41.5k tokens, ~21k
-  with the role files' tool cut; `/clear` is a fresh start; a background
+  with the role files' tool cut, and a `claude -p` first call 18.1k (worker),
+  15.5k (ops), 18.7k (driver) before the skill and agent-type cut, 14.6k /
+  12.3k / 15.2k after it (-3.5k, -3.3k, -3.5k); `/clear` is a fresh start; a background
   wait (`pr-watch.sh`, `state.sh wait`) costs nothing; a wake typed during an
   open question dialog is queued until it closes, so a session waiting on a
   dialog cannot be kept warm.
