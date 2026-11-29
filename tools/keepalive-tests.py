@@ -30,10 +30,35 @@ with tempfile.TemporaryDirectory() as tmp:
     transcript(t, 130)
     check("context_k reads the last answer", keepalive.context_k(str(t)) == 130)
 
+    # session_idle: `busy` with the turn over (a background task runs) is idle
+    real_running = keepalive.turn_running
+    for status, running, want in (("idle", False, True), ("busy", False, True), ("busy", True, False), ("absent", False, False), ("unreadable", False, False)):
+        keepalive.agent_status = lambda sid, st=status: st
+        keepalive.turn_running = lambda pane, r=running: r
+        check(f"session_idle: status {status}, turn running {running} -> {want}", keepalive.session_idle("s", "%1") == want)
+    pane_text = {"busy": "x\n  auto mode on (shift+tab to cycle) · esc to interrupt\n", "bg": "✻ Worked for 2s · 1 shell still running\n  auto mode on · 1 shell · ↓ to manage\n",
+                 "dialog": "Enter to confirm · Esc to cancel\n"}
+    keepalive.turn_running = real_running
+    real_tmux = keepalive.tmux
+    for k, want in (("busy", True), ("bg", False), ("dialog", True)):
+        keepalive.tmux = lambda *a, k=k: pane_text[k]
+        check(f"turn_running reads the pane footer: {k} -> {want}", keepalive.turn_running("%1") == want)
+    keepalive.tmux = real_tmux
+    # owner_at_window: typed text counts, a dim suggestion does not
+    real_tmux = keepalive.tmux
+    def fake(info, pane_text):
+        return lambda *a: info if a[0] == "display-message" else pane_text
+    for label, text, want in (("an empty prompt", "\x1b[39m❯\xa0\n", False),
+                              ("a dim suggestion", "\x1b[39m❯\xa0\x1b[2mTry \"how do I log an error?\"\x1b[0m\n", False),
+                              ("typed text", "\x1b[39m❯\xa0typed\n", True),
+                              ("typed text before a suggestion", "\x1b[39m❯\xa0ab\x1b[2mcd\n", True)):
+        keepalive.tmux = fake("0 0 0", text)
+        check(f"owner_at_window: {label} -> {want}", keepalive.owner_at_window("%1", 1e9) == want)
+    keepalive.tmux = real_tmux
     # the guards of `due`: each one alone blocks the wake
     now = time.time()
     os.utime(t, (now - 3600, now - 3600))
-    keepalive.session_idle = lambda sid: True
+    keepalive.session_idle = lambda sid, pane: True
     keepalive.owner_at_window = lambda pane, n: False
     hour_ok = keepalive.datetime.fromtimestamp(now).hour in keepalive.HOURS
     check("due when idle 60 min, small, idle, owner away (in hours)", keepalive.due("s", str(t), "%1", 0, now) == hour_ok)
@@ -48,9 +73,17 @@ with tempfile.TemporaryDirectory() as tmp:
     keepalive.owner_at_window = lambda pane, n: True
     check("not due while the owner is at the window", not keepalive.due("s", str(t), "%1", 0, noon))
     keepalive.owner_at_window = lambda pane, n: False
-    keepalive.session_idle = lambda sid: False
+    keepalive.session_idle = lambda sid, pane: False
     check("not due while busy or in a dialog", not keepalive.due("s", str(t), "%1", 0, noon))
-    keepalive.session_idle = lambda sid: True
+    keepalive.agent_status = lambda sid: "busy"
+    check("the blockers name the guard: not-idle with the status", keepalive.blockers("s", str(t), "%1", 0, noon) == ["not-idle(busy)"])
+    keepalive.owner_at_window = lambda pane, n: True
+    check("the blockers name every failing guard", keepalive.blockers("s", str(t), "%1", 0, noon) == ["not-idle(busy)", "owner-at-window"])
+    keepalive.owner_at_window = lambda pane, n: False
+    keepalive.session_idle = lambda sid, pane: True
+    check("the blockers are empty when due", keepalive.blockers("s", str(t), "%1", 0, noon) == [])
+    keepalive.log(tmp, "sid", "skip not-idle(busy)")
+    check("a poll's line is logged", "skip not-idle(busy)" in (tmp / "sid.log").read_text())
     transcript(t, 210); os.utime(t, (noon - 3600, noon - 3600))
     check("not due over 200k", not keepalive.due("s", str(t), "%1", 0, noon))
 

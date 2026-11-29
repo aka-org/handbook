@@ -23,16 +23,21 @@ when ALL hold: at least WAKE_AFTER_MIN (50) minutes of inactivity; local time
 08:00-22:59; context under MAX_K (200) thousand tokens (read from the
 transcript's last answer; above it Claude Code compacts an idle conversation
 itself); fewer than MAX_WAKES (6) wakes since the owner last prompted;
-`claude agents --json` shows the session idle (not busy, not waiting on a
-dialog: a wake typed into a dialog would answer it); and the owner is not at
+`claude agents --json` shows the session idle (not mid-turn, not waiting on a
+dialog: a wake typed into a dialog would answer it); `busy` with the turn over
+and a background task running (a watch) counts as idle, as the agents list
+reports it busy then, and the pane footer tells the cases apart; and the owner is not at
 the window (the tmux window is not the current one of an attached client with
-input in the last 5 minutes, and the pane's prompt line is empty). A failed
+input in the last 5 minutes, and the pane's prompt line holds no typed text; a dim suggestion is not typed text). A failed
 guard skips the wake; the timer tries again 5 minutes later. The timer ends
 with its session's window.
 
 The prompt is `[tick] ` and the output of tools/driver-tick.py for the
 project (at most five lines of what changed), or "nothing changed; reply ok".
-State: <STATE_DIR>/<project>/keepalive/<session id>.{pid,ticks}.
+State: <STATE_DIR>/<project>/keepalive/<session id>.{pid,ticks,log}; the log
+has one line per poll: `wake`, or `skip` and the guards that failed
+(`active`, `night`, `max-wakes`, `context`, `not-idle(<status>)`,
+`owner-at-window`).
 """
 import json, os, re, subprocess, sys, time
 from datetime import datetime
@@ -86,34 +91,87 @@ def owner_at_window(pane: str, now: float) -> bool:
     if len(info) == 3 and info[0] == "1" and info[1] != "0":
         if info[2].isdigit() and now - int(info[2]) < 300:
             return True
-    for line in reversed(tmux("capture-pane", "-p", "-t", pane).splitlines()):
-        m = re.match(r"^\s*[❯>]\s?(.*)$", line)
+    for line in reversed(tmux("capture-pane", "-p", "-e", "-t", pane).splitlines()):
+        # Claude Code shows a suggestion in the empty prompt as dim text
+        # (SGR 2): what follows it is not what the owner typed.
+        typed = re.sub(r"\x1b\[[0-9;]*m", "", line.split("\x1b[2m")[0])
+        m = re.match(r"^\s*[❯>]\s?(.*)$", typed)
         if m:
             return bool(m.group(1).strip())
     return False
 
 
-def session_idle(session_id: str) -> bool:
+def agent_status(session_id: str) -> str:
+    """The session's status in `claude agents --json` ("idle", "busy", ...),
+    "absent" when the list does not name it, "unreadable" when the command fails."""
     try:
         agents = json.loads(subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=30).stdout)
     except (ValueError, subprocess.SubprocessError, OSError):
-        return False
-    return any(a.get("sessionId") == session_id and a.get("status") == "idle" for a in agents)
+        return "unreadable"
+    for a in agents:
+        if a.get("sessionId") == session_id:
+            return str(a.get("status"))
+    return "absent"
 
 
-def due(session_id: str, transcript: str, pane: str, ticks: int, now: float) -> bool:
+def turn_running(pane: str) -> bool:
+    """True when the pane shows a turn in progress (its footer says `esc to
+    interrupt`) or a dialog waiting for an answer. A finished turn with a
+    background task (a watch, a dev server) shows neither."""
+    text = tmux("capture-pane", "-p", "-t", pane)
+    return bool(re.search(r"esc to interrupt|Esc to cancel|Enter to confirm", text, re.I))
+
+
+def session_idle(session_id: str, pane: str) -> bool:
+    """Idle at the prompt. `claude agents` reports `busy` for a session whose
+    turn ended while a background task still runs (measured), so `busy` counts
+    as idle when the pane shows no turn in progress."""
+    status = agent_status(session_id)
+    return status == "idle" or (status == "busy" and not turn_running(pane))
+
+
+def blockers(session_id: str, transcript: str, pane: str, ticks: int, now: float) -> list[str]:
+    """The guards that stop a wake now, each as a short name (empty: due).
+    Cheap guards first; the `claude agents` and tmux reads only when the rest pass."""
     try:
         idle_min = (now - os.path.getmtime(transcript)) / 60
     except OSError:
-        return False
-    return (idle_min >= WAKE_AFTER_MIN and datetime.fromtimestamp(now).hour in HOURS
-            and ticks < MAX_WAKES and 0 < context_k(transcript) < MAX_K
-            and session_idle(session_id) and not owner_at_window(pane, now))
+        return ["no-transcript"]
+    out = []
+    if idle_min < WAKE_AFTER_MIN:
+        out.append(f"active({idle_min:.0f}min<{WAKE_AFTER_MIN})")
+    if datetime.fromtimestamp(now).hour not in HOURS:
+        out.append("night")
+    if ticks >= MAX_WAKES:
+        out.append(f"max-wakes({ticks})")
+    k = context_k(transcript)
+    if not 0 < k < MAX_K:
+        out.append(f"context({k}k)")
+    if out:
+        return out
+    if not session_idle(session_id, pane):
+        out.append(f"not-idle({agent_status(session_id)})")
+    if owner_at_window(pane, now):
+        out.append("owner-at-window")
+    return out
+
+
+def due(session_id: str, transcript: str, pane: str, ticks: int, now: float) -> bool:
+    return not blockers(session_id, transcript, pane, ticks, now)
 
 
 def wake_text() -> str:
     out = subprocess.run([sys.executable, str(HERE / "driver-tick.py")], capture_output=True, text=True).stdout.strip()
     return "[tick] " + (" | ".join(out.splitlines()[:5]) if out else "nothing changed; reply ok")
+
+
+def log(d: Path, session_id: str, line: str) -> None:
+    """One line per poll in <session id>.log, so a missed wake names its guard."""
+    try:
+        with open(d / f"{session_id}.log", "a") as f:
+            f.write(f"{datetime.now():%F %R} {line}\n")
+    except OSError:
+        pass
 
 
 def run(session_id: str, transcript: str, pane: str) -> None:
@@ -122,7 +180,9 @@ def run(session_id: str, transcript: str, pane: str) -> None:
         time.sleep(POLL_S)
         tf = d / f"{session_id}.ticks"
         ticks = int(tf.read_text() or 0) if tf.exists() else 0
-        if due(session_id, transcript, pane, ticks, time.time()):
+        why = blockers(session_id, transcript, pane, ticks, time.time())
+        log(d, session_id, "wake" if not why else "skip " + " ".join(why))
+        if not why:
             tmux("send-keys", "-t", pane, "-l", wake_text())
             tmux("send-keys", "-t", pane, "Enter")
             tf.write_text(str(ticks + 1))
