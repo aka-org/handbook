@@ -35,6 +35,13 @@ same pull request.
 
 ## Workflow
 
+**One branch, one pull request.** A session's pull request opens only when
+every unit of its brief that ships together is done and the owner has OK'd
+the whole of it running locally (each unit's own look stays); until then the branch may be
+pushed for safety but has no pull request. A release is cut only from such
+a finished pull request. With fresh-per-unit the branch carries across the
+restarts and the pull request is the last unit's step.
+
 **Phases, briefs, units.** A plan is cut into phases. A phase's work is
 handed to a session as a *brief*: a file naming the role, the model, the
 files to read first, numbered *units*, a budget, "ships as" and "done
@@ -140,7 +147,9 @@ the push tool) is read by our scripts and is not a Claude Code layer.
 | Tool | What it does |
 |---|---|
 | `tools/sessions.sh` | the launcher: one tmux window per brief, the role's settings, resume or `--fresh`, `--stop`, `--list` |
-| `tools/state.sh` | shared state: heavy-job slot, event log, claims, the driver's watch |
+| `tools/state.sh` | shared state: heavy-job slot, event log (incl. `handoff`), claims, the driver's watch |
+| `tools/context-note.py`, `keepalive.py`, `driver-tick.py` | hooks: a note at 120k / 150k of context (a session hands off and restarts fresh); the driver's cache keep-alive and its tick (five lines of what changed) |
+| `tools/cleanup.sh` | remove a finished worktree and its branches in one asked command |
 | `tools/waiting.py`, `usage.sh`, `usage-sessions.py` | what waits on the owner; context and plan usage; tokens per session from the transcripts |
 | `tools/statusline.sh`, `tmux-mark.sh` | the status line (context, plan use); the tab colours: red a question, pale yellow a fresh start due, pale green a finished turn not yet looked at (in that order of precedence) |
 | `tools/commit-check.py`, `role-tests.py`, `status-time.py` | the checks above |
@@ -235,27 +244,35 @@ infrastructure changes have their own sections in
 Measured on this workstation's transcripts (a model call is a tool step, not
 a prompt):
 
-- A fresh session's first call carries about **41k tokens** (27k the
-  harness's cached prompt and tool list, 13k the rules, memory and skills).
+- A fresh session's first call carried about **41.5k tokens**: 36.8k Claude
+  Code's own prompt and tool definitions (12.9k of it the `Artifact` tool,
+  5.2k four more tools, 2.4k the Gmail and Docs connectors) and only 4.7k the
+  rules, memory and skills. The role settings now remove the tools and
+  connectors a role never uses (a bare `deny` rule per tool,
+  `disableClaudeAiConnectors`): **a worker starts at 21.0k**.
 - **Every call re-reads the whole context**, so a turn's cost grows with it:
   about 13k weighted tokens per turn under 100k context, 31k at 200-300k,
   72k above 400k (weights are the published price ratios; the plan's own are
   not in the transcripts).
-- Replaying the largest sessions with a restart at **200k** to a 45k start
-  saves about 59% of those tokens (54% at 250k). So: finish the unit, commit,
-  write the status, start fresh (the tmux tab turns yellow at 200k).
+- 35% of workers' cache-reading is context above 150k, 52% above 100k.
+  So: a hook notes the context at 120k and 150k; at 150k the session
+  commits, writes Next, records a `handoff` event and ends its turn, and the
+  driver restarts it fresh (the tab turns yellow at 200k, the owner's signal).
+  A branch carries across restarts; the pull request is the last unit's step.
 - **Idle costs at the hour.** The prompt cache lives an hour from the last
   call. After a longer pause the next call writes the whole context again
   (median 84% of it over 94 such resumes; under an hour, none), and a write
   costs twice fresh input while a read costs a tenth: resuming a 349k
   context cold costs about 650k input-equivalent tokens, some 19 normal
   turns. So start a session (the driver too) right before it is used,
-  restart a large idle context fresh instead of resuming it, and stop the
-  driver while working with one session for a while.
+  restart a large idle context fresh instead of resuming it. An idle driver
+  is kept warm by a conditional keep-alive (one cheap call per 50 minutes
+  of inactivity, under guards); other roles are restarted fresh. A wake
+  cannot reach a session waiting in a question dialog.
 - Habits that follow: batch change requests into one file; keep long tool
   output out of the session (`! cmd` costs no call but its output stays);
-  switch off skills nobody uses (each is listed in every session's first
-  call); check production with timers, never an agent's loop.
+  switch off tools and connectors nobody uses (each is listed in every
+  session's first call); check production with timers, never an agent's loop.
 - The plan has a five-hour and a weekly limit; `tools/usage.sh` reads them,
   and a brief's budget is a share of the week.
 

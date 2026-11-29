@@ -4,6 +4,10 @@ For the driver's session (its brief names this page) and anyone changing
 the launcher or the role files. Every launched session reads
 [sessions.md](sessions.md); this page is the rest.
 
+**The driver reads "The driver's round" and "The owner's practice" at its
+start, the rest when it uses it** (the launcher, rights per role, who is
+waiting): about a third of this page.
+
 ## The driver's round
 
 The driver starts and stops the sessions by need; the owner starts
@@ -23,9 +27,13 @@ nothing but the driver. A round:
    and tells the owner what changed. **On its first turn** it arms its
    watch: `tools/state.sh watch` as a background Bash command (not a
    Monitor, whose 30-minute cap costs a turn per re-arm). It ends at the
-   next new `blocked-command`, `clash`, `stop`, `pr-merged` or
-   `release-out` line, one turn per event and none in between; the driver
-   handles it and arms the watch again.
+   next new `blocked-command`, `clash` or `handoff` line, one turn per event
+   and none in between; the driver handles it and arms the watch again.
+   Merges, releases and stops are the sessions' own reports in their status
+   files, read at the driver's next round. A `handoff` line means a session
+   reached 150k tokens of context and ended its turn with its status file
+   written: the driver asks the owner, then restarts it (`--stop`, then
+   `--detach --fresh`), a restart the owner may defer.
 2. Stop a session that has met its "Done when" (and close it, if
    temporary) or reached its budget; when the owner means to merge its
    pull request at once, leave it running until the merge and its own
@@ -120,6 +128,30 @@ the handbook's checkout up to date first (only when clean and on `main`).
 - **A second project** needs only its `notes/` with briefs (and, for
   rights per role, its `.claude/roles/`); nothing in the launcher changes.
 
+## The driver's keep-alive and tick
+
+While the driver sits idle at its prompt its cache lapses after an hour, and
+the next call re-writes the whole context (about 2 x its size, against 0.1 x
+warm). The driver role's hooks (`roles/driver.json`: `Stop` and
+`UserPromptSubmit`) run [tools/keepalive.py](tools/keepalive.py): after 50
+minutes without any activity (counted from the transcript's last write, so an
+owner prompt or an event restarts the count), it types `[tick] ...` into the
+driver's tmux window, at most 6 times between the owner's prompts, between
+08:00 and 23:00, while the context is under 200k and `claude agents --json`
+shows the driver idle (never into a question dialog, which queues the wake:
+measured) and the owner is not at the window (not the current window of an
+attached client with input in the last 5 minutes, and an empty prompt line).
+The text is the output of [tools/driver-tick.py](tools/driver-tick.py), at
+most five lines of what changed since the last tick: new event lines,
+"Waiting on the user" items added or answered, sessions past 150k, pull
+requests open over a day, a closed session's worktree left, the heavy slot
+held over two hours, the newest line of the local scheduled-checks log (no
+production call); with nothing new, "nothing changed; reply ok". The
+driver answers a `[tick]` in one line, or acts on an item. Each wake adds
+under 200 tokens to the context. Other roles have no keep-alive: a session
+waiting on a question dialog cannot be woken (the wake is queued behind the
+dialog), and a session over its unit is restarted fresh, not kept warm.
+
 ## Who is waiting
 
 - **The window list**: a session that needs a choice in its own window --
@@ -154,6 +186,31 @@ the handbook's checkout up to date first (only when clean and on `main`).
   ([tools/statusline.sh](tools/statusline.sh)); `tools/usage.sh` lists
   every session's at once.
 
+## Roles
+
+A brief's `Role:` line picks the rights; the role files hold them
+([sessions-driver.md](sessions-driver.md), "Rights per role").
+
+- **`worker`**, the default: edits, tests and commits in its worktree,
+  pushes its own branch (with `--force-with-lease` too, no prompt: a
+  conflict rebase, a review fix folded in), opens its pull request with the
+  push tool, reads production. The rule can't tell whose branch a push
+  goes to; another session's branch is never pushed (git.md).
+- **`ops`**: a worker that may also *ask* for production writes,
+  `--apply`, removing worktrees and branches, and a `--force-with-lease`
+  push of a closed session's branch. It handles releases, deploy
+  watches, daily checks and housekeeping.
+- **`driver`**: coordination only. It reads the status files, collects
+  what waits on the owner, writes the decision material and the next
+  briefs, runs research as background agents, and starts and stops
+  sessions. It writes only the notes. A decision that changes the
+  backlog, the plan or the docs becomes a docs pull request by a worker or
+  `ops`.
+- **No role** merges, pushes `main`, creates or deletes tags (listing
+  them is allowed), force-pushes without
+  `--force-with-lease`, approves a build, or writes the owner's settings
+  (`~/.claude/settings.json`, `~/.config/aka-org/`). The owner does these.
+
 ## Rights per role
 
 Each role starts with a settings file (`claude --settings <file>`), built
@@ -179,7 +236,12 @@ asked before one, since its pushes are to a closed session's branch it
 rebases. Every role records and reads the
 shared state (`state.sh` event, tail, watch, wait, claim, slot who) without a
 prompt, and runs a project's `slot_job` scripts through the heavy slot; any
-other job in the slot prompts. A worker is denied the launcher's
+other job in the slot prompts. Every role's tool list is cut to what it uses: a bare deny rule removes
+`Artifact`, `ReportFindings`, `ScheduleWakeup`, `SendFeedback` and the cron
+tools from the context of every role, `ListAgents` from workers and `ops`,
+`Agent` from `ops`, and `disableClaudeAiConnectors` the Gmail and Docs
+tool lists (a start measured 41.5k tokens, 21.0k after; `SendMessage`,
+`Skill` and `Agent` for workers stay). A worker is denied the launcher's
 `--stop`, `--detach` and `--fresh` in any form (`--dry-run` too: it tests a
 launcher change on its worktree's copy). The driver runs the launcher's
 `--detach`, `--stop` and `--list` and edits only the notes. Nobody merges -- the owner does. These rules prevent
@@ -221,11 +283,17 @@ What costs the plan's usage, measured on this workstation's transcripts
     a fresh start and its re-reading of the brief and status file;
   - **stop the driver** while the owner works with a single session for a
     while; restart it fresh when coordination resumes.
+- **Notes for a session ride an answer.** Text typed when answering a
+  question dialog or rejecting a prompt costs no extra call; a separate
+  message is one more call at the session's whole context.
 - **Change requests in one batch.** Each request is a call at the
   session's full context. Give the details in the brief or on a mock
   before the build; when reviewing, write the notes into one file and send
   one message ("apply notes/X.md"); a polish round on a large session
   goes to a fresh, small one.
+- **A brief names pages and files, never the backlog whole** (135 KB, about
+  36k tokens): a session greps the item it needs. A brief over 8 KB or a
+  status file over 6 KB is trimmed first (the launcher says so at a start).
 - **Questions before a brief**: what the owner can answer without
   reading code is settled with the driver before the brief; what needs
   looking into is the new session's unit 0, asked in its window in one

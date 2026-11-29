@@ -6,7 +6,9 @@ You're session `<name>` (`claude -n <name>`; status `<notes>/status/<name>.md`, 
 Read first: the handbook's `sessions.md` and the area pages these units
 touch (<writing / git / operations / measuring / planning / ui>); the
 project's context page, its CLAUDE.md in full, the plan's "<phase>" and each
-backlog item named below, quoted before you start. Work in a new worktree
+backlog item named below, quoted before you start. Name files and sections,
+never the backlog or a long doc whole (the backlog is ~36k tokens: grep the
+item); a brief is under 8 KB, a status file under 6 KB. Work in a new worktree
 off `main`; first check that `main` still works (the area's check, or a
 quick look at a page). Keep your status file (the handbook's
 `templates/status.md`) current after each step: the driver reads it and
@@ -23,7 +25,7 @@ your window. <Units that wait on another session: `state.sh wait <kind> <detail>
 the session itself stops at <N+Y>% of the week and reports what is left.
 
 ## Ships as
-- PR(s): <one branch and one PR for every unit that ships in the same window, a commit per unit; a separate PR only for work that ships at a different time, and why>
+- PR(s): <one branch and one PR for every unit that ships in the same window, a commit per unit; a separate PR only for work that ships at a different time, and why>. The PR opens only when every unit that ships together is done and the owner has OK'd the whole of it running locally; until then the branch may be pushed for safety, with no PR (git.md, "One session, one branch").
 - Releases: <yes, with its own Release X.Y.Z commit last / no (docs, CI) /
   batched with <other PR or session>>
 - Shared with other sessions: <files or branches another session also
@@ -50,6 +52,7 @@ when empty.
 - <`git worktree remove ../<repo>-<x>` and `git branch -D <x>` -- shipped in #<n>>
 
 ## Units
+Each unit is sized to end under ~150k tokens of context (the status files' per-unit figures of earlier units, a table that builds up); at 150k the session hands off and restarts fresh on the same branch (sessions.md, "Starting, stopping, resuming").
 1. **<unit>** (backlog `## <section>`, "<item's own wording>"): what to do,
    what to measure first, which part of the backlog item it closes and which
    stays open.

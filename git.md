@@ -38,7 +38,12 @@
   to an open pull request goes onto its branch. A session never opens two
   pull requests that touch the same files (the changelog, say): they
   conflict, and the second costs a rebase round. Separate pull requests
-  only for work that ships at different times.
+  only for work that ships at different times. The pull request opens only
+  when every unit of the brief that ships together is done and the owner has
+  OK'd the whole of it running locally (each unit's own look stays); until
+  then the branch may be pushed for safety but has no pull request. Across
+  fresh restarts of the session the branch carries on and the pull request
+  is the last unit's step. A release is cut only from such a finished one.
 - **A move is its own commit.** Moving text or code and rewriting it are
   separate commits, so the rewrite reviews alone.
 - **Title**: what it delivers, at most 70 characters, with `(X.Y.Z)` at
