@@ -323,6 +323,23 @@ What costs the plan's usage, measured on this workstation's transcripts
   wait (`pr-watch.sh`, `state.sh wait`) costs nothing; a wake typed during an
   open question dialog is queued until it closes, so a session waiting on a
   dialog cannot be kept warm.
+- **When a unit's end should fall** (measured 29 Nov, 46 briefed starts of
+  pokechamps over 22-29 Nov, `usage.sh --tokens --flow`): the first call of a
+  start is 44k; the context at the first edit, after the brief, the status
+  file and the named files are read, is X = 101k (quartiles 86k / 101k /
+  137k). Going on at context C costs 0.1 x (C - X) more per call than a
+  fresh start that has read X, and the restart is a cache write of about
+  2 x X once; so for L calls still to go, restart when C > X (1 + 20 / L):
+  302k at L = 10, 151k at L = 40. The median unit is 11 calls (commit to
+  commit, 760 units). The 150k handoff is therefore a rule of attention and
+  review size, not of cost: past 150k a long unit is cheaper restarted, a
+  short one is not. Worked example, R-site2, 29 Nov: the owner was offered a
+  stop at ~128k and ran 16 more calls to 152k (20:08-20:59); those calls
+  cost about 100k tokens more than a fresh start at X = 81k would have, the
+  restart 162k: going on was cheaper by 62k (the restart pays after about 26
+  calls at that context). A session offers the stop when the next unit is
+  longer than 20 + calls, not by the context alone. The status file's Usage
+  line carries the session's own figures (`--flow --line NAME`).
 - **Self-handoff not adopted**: a session restarting itself (a `Stop` hook
   that exits and relaunches it) needs the launcher's `--fresh`, which no
   worker holds on purpose, would start sessions without the owner's ask and

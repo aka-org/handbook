@@ -18,6 +18,9 @@
 # transcripts, for named sessions or a time range: the arguments are
 # tools/usage-sessions.py's (`--tokens adhoc-checks`, `--tokens --since
 # 2026-11-26T21:00 --until 2026-11-27T00:00`, `--project DIR`).
+# `--tokens --flow` prints instead how each session's context ran (fresh-start
+# cost, the context at unit ends, handoffs and stops, cold resumes, ticks) and
+# the break-even rule it tests; `--flow --line NAME` is the one status-file line.
 if [ "${1:-}" = --tokens ]; then shift; exec python3 "$(dirname "$0")/usage-sessions.py" "$@"; fi
 dir=${CLAUDE_USAGE_DIR:-$HOME/.local/state/claude-usage}
 now=$(date +%s)
