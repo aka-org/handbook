@@ -11,7 +11,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/repos/handbook/tools/tmux-mark.sh on"
+            "command": "~/repos/handbook/tools/tmux-mark.sh notify"
           }
         ]
       }

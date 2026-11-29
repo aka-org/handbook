@@ -15,6 +15,12 @@
 #                         a leading "!";
 #                         Also "PreToolUse" of AskUserQuestion, so a
 #                         question is marked as it opens; a "+" becomes "!";
+#   tmux-mark.sh notify -- the same "Notification" hook, but the "!" is set only
+#                         while `claude agents --json` shows the session not
+#                         idle: a notification that reaches a session whose
+#                         turn has ended (a cross-session message held for
+#                         approval) left a "!" that no later hook cleared
+#                         until the owner typed, a red tab with no prompt;
 #   tmux-mark.sh done  -- "Stop" (the turn ended): a leading "+" (a "!"
 #                         left by a prompt the person declined becomes "+",
 #                         since no prompt waits once a turn has ended),
@@ -53,7 +59,7 @@ if [ "${1:-}" = seen ]; then
   T=${2:-}; [ -n "$T" ] || exit 0
 else
   T=${TMUX_PANE:-}; [ -n "$T" ] || exit 0
-  cat >/dev/null
+  input=$(cat)
 fi
 FRESH_STYLE='fg=black,bg=colour229'
 DONE_STYLE='fg=black,bg=colour157'
@@ -73,6 +79,11 @@ paint() {
 mark() { [ "$1" = "$name" ] || { tmux rename-window -t "$T" "$1"; paint "$1" "$fresh"; }; }
 case "${1:-}" in
   on)   mark "!$bare" ;;
+  notify) sid_=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("session_id",""))' <<<"$input" 2>/dev/null)
+        st=$(claude agents --json 2>/dev/null | python3 -c 'import json,sys
+for a in json.load(sys.stdin):
+    if a.get("sessionId") == sys.argv[1]: print(a.get("status", ""))' "$sid_" 2>/dev/null)
+        [ "$st" = idle ] || mark "!$bare" ;;
   done) case "$looked" in 1[1-9]*) mark "$bare" ;; *) mark "+$bare" ;; esac
         tmux set-hook -t "$sid" 'session-window-changed[7]' \
           "run-shell -b '$(cd "$(dirname "$0")" && pwd)/tmux-mark.sh seen #{window_id}'" ;;

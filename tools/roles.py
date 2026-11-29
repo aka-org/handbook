@@ -40,7 +40,7 @@ config, the one command ops may run to push), launcher (the handbook's
 tools/sessions.sh, under HANDBOOK_DIR from the workstation config, as `~/...`
 and as the absolute path: the driver may run it to start, stop and list sessions), state (the
 handbook's tools/state.sh, the same two forms: every role records and reads the
-shared state without a prompt), slot_job (a project's own checked-in heavy jobs,
+shared state without a prompt), cleanup (tools/cleanup.sh: one asked command that removes a worktree and its branches), slot_job (a project's own checked-in heavy jobs,
 repository-relative, that a role may run through `state.sh slot run heavy --`
 without a prompt: each is reviewed once in its pull request), repo (the project's repository glob in
 absolute-path rules), edit_path (the project's directories a role may not
@@ -88,7 +88,8 @@ def build(role, fragment=None, env=None):
     def tool(name):
         return sorted({hb + "/tools/" + name, hb.replace("~", home, 1).replace("$HOME", home, 1) + "/tools/" + name})
     lists = {"push_tool": [config_value("PUSH_TOOL", "~/repos/handbook/tools/ghpr")], "home": [home],
-             "launcher": tool("sessions.sh"), "state": tool("state.sh")}
+             "launcher": tool("sessions.sh"), "state": tool("state.sh"),
+             "cleanup": tool("cleanup.sh")}
     sources = [common.get("lists", {})]
     frag = load(fragment) if fragment and Path(fragment).exists() else {}
     sources.append(frag.get("lists", {}))
