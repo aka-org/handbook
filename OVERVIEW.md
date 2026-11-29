@@ -210,6 +210,16 @@ roles by brief), one worktree per session, the status files, `state.sh`
 driver's watch (one turn per event, none between). A message to another
 session is a last resort and grants nothing.
 
+*Releases and stops:* a release is its own unit, done by the session that
+built the work, started fresh from its status file; `ops` only for a release
+batching several sessions' pull requests or one that needs production writes
+a worker is denied. Before a handoff or a stop a session stops its own
+background tasks and names them; a server the owner reviews runs in its own
+tmux window, never as a session's child. `sessions.sh --stop` refuses Claude
+Code's "exit anyway?" dialog by default (it lists the tasks); `--stop-tasks`
+answers it and the driver's role asks the owner first
+([sessions.md](sessions.md), "Starting, stopping, resuming").
+
 *The merge watch:* after opening its pull request a session runs
 `tools/pr-watch.sh` as a background command, which costs no turn until the
 pull request merges, closes, conflicts, or a check turns red or all green (8
