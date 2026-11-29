@@ -103,6 +103,11 @@ the handbook's checkout up to date first (only when clean and on `main`).
   other than the driver is refused while `MAX_SESSIONS` such sessions
   are running (live claude processes, not windows; `MAX_SESSIONS` in
   `~/.config/aka-org/config.env`, default 2).
+- **A session with background tasks**: `--stop` sees Claude Code's "Background
+  work is running" dialog, answers Stay, lists the tasks and refuses. The
+  session stops its own tasks (sessions.md); `--stop-tasks` answers "Exit and
+  stop tasks" instead, which kills a heavy job or a merge watch half-way, so
+  the driver's role asks the owner before that form.
 - **An exited session's window**: a window whose pane runs no claude
   process counts as stopped, like a note window: a start or resume
   replaces its pane.

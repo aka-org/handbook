@@ -1,6 +1,6 @@
 #!/bin/bash
 # tools/sessions.sh [--dry-run] [--detach] [--fresh NAME] <project> [NAME...]
-# tools/sessions.sh --stop NAME [--dirty-ok] [<project>]
+# tools/sessions.sh --stop NAME [--dirty-ok] [--stop-tasks] [<project>]
 # tools/sessions.sh --list [<project>]
 # tools/sessions.sh --help
 #
@@ -87,6 +87,13 @@
 # first, unless --dirty-ok is given. The session
 # whose own window runs this command is never stopped, so the driver
 # cannot end itself; a session running outside tmux is not stopped either.
+# A session with background tasks (a dev server, a watch, a heavy job) makes
+# Claude Code ask "Background work is running ... Exit and stop tasks / Move
+# to background and exit / Stay" when it exits. --stop recognises that dialog,
+# answers Stay (Escape), lists the tasks and refuses (exit 1): the session is to
+# stop its own tasks first (sessions.md), because stopping them kills a
+# heavy job or a merge watch half-way. With --stop-tasks it answers "Exit and
+# stop tasks" instead (the driver's role asks the owner before that form).
 #
 # --list prints each session of the project (a brief in notes/ or a record):
 # its state -- `running` (a live claude process with the recorded id),
@@ -120,7 +127,7 @@ set -u
 if [ "${1:-}" = --help ] || [ "${1:-}" = -h ]; then
   sed -n '2,/^set -u/{/^set -u/d;s/^# \{0,1\}//;p}' "$0"; exit 0
 fi
-DIRTY_OK=false; DRY=false; ATTACH=true; DIR=""; names=(); FRESH=""; STOP=""; LIST=false
+DIRTY_OK=false; STOP_TASKS=false; DRY=false; ATTACH=true; DIR=""; names=(); FRESH=""; STOP=""; LIST=false
 while [ $# -gt 0 ]; do
   a=$1; shift
   case "$a" in
@@ -130,6 +137,7 @@ while [ $# -gt 0 ]; do
     --stop) [ $# -gt 0 ] || { echo "--stop needs a session name" >&2; exit 2; }; STOP=$1; shift ;;
     --list) LIST=true ;;
     --dirty-ok) DIRTY_OK=true ;;
+    --stop-tasks) STOP_TASKS=true ;;
     -*) echo "unknown option: $a" >&2; exit 2 ;;
     *) if [ -z "$DIR" ]; then DIR=$a; else names+=("$a"); fi ;;
   esac
@@ -391,7 +399,23 @@ if [ -n "$STOP" ]; then
   fi
   if $DRY; then say "$STOP: would send /exit to window $wid, wait for pid $pid, close the window"; exit 0; fi
   tmux send-keys -t "$TMUX_SESSION:$wid" -l '/exit'; sleep 1; tmux send-keys -t "$TMUX_SESSION:$wid" Enter
-  for _ in $(seq 60); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+  for _ in $(seq 60); do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 1
+    screen=$(tmux capture-pane -p -t "$TMUX_SESSION:$wid" 2>/dev/null)
+    if grep -q 'Background work is running' <<<"$screen"; then
+      tasks=$(sed -n '/will stop when you exit/,/^ *❯\? *1\./p' <<<"$screen" | sed '1d;$d' | sed 's/^ *//' | grep -v '^$')
+      if $STOP_TASKS; then
+        say "$STOP: stopping its background tasks:"; printf '  %s\n' "$tasks"
+        tmux send-keys -t "$TMUX_SESSION:$wid" Enter
+      else
+        tmux send-keys -t "$TMUX_SESSION:$wid" Escape
+        say "$STOP: not stopped: it has background tasks (exiting would kill them):"; printf '  %s\n' "$tasks"
+        say "$STOP: ask it to stop its own tasks first, or run --stop with --stop-tasks (kills a heavy job or a merge watch half-way)"
+        exit 1
+      fi
+    fi
+  done
   if kill -0 "$pid" 2>/dev/null; then
     say "$STOP: still running after 60 seconds (pid $pid); window kept. It may be waiting on a prompt: answer it, then stop again."
     exit 1
