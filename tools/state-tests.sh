@@ -73,6 +73,9 @@ S watch -w 2 >/dev/null; rc=$?; [ $rc = 75 ]; check "watch ignores events alread
 ( sleep 1; S --as a event note 'n1' ) & out=$(S watch -w 10 note); rc=$?; wait
 [ $rc = 0 ] && grep -q ' note n1$' <<<"$out"; check "watch takes the kinds to wait for" $?
 
+( sleep 1; S --as a event note 'n2'; S --as a event stop 'x'; sleep 0.5; S --as a event handoff 'R: unit 1 done' ) & out=$(S watch -w 10); rc=$?; wait
+[ $rc = 0 ] && grep -q ' a handoff R: unit 1 done$' <<<"$out"; check "watch's default kinds are blocked-command, clash and handoff (not stop)" $?
+
 # a repository job runs only as on origin/main
 R=$T/jobrepo; git init -q -b main "$R" && printf '#!/bin/sh\necho ran\n' > "$R/job.sh" && chmod +x "$R/job.sh"
 git -C "$R" add job.sh && git -C "$R" -c user.email=t@t -c user.name=t commit -q -m j && git -C "$R" update-ref refs/remotes/origin/main HEAD

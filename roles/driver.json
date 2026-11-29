@@ -58,5 +58,41 @@
       "Bash({git} commit*)",
       "Bash({git} push*)"
     ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/repos/handbook/tools/context-note.py driver",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/repos/handbook/tools/keepalive.py stop",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/repos/handbook/tools/keepalive.py prompt",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }

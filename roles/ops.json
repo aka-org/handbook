@@ -92,5 +92,19 @@
       "Bash({git} push* -d *)",
       "Bash({git} push* +*)"
     ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/repos/handbook/tools/context-note.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }
