@@ -106,7 +106,12 @@ and exits, and the session acts on the line's kind:
   holding a session, its worktree and its claims open.
 
 A background command, not a Monitor: a Monitor ends after at most 30 minutes
-and each restart is a turn that re-reads the whole context.
+and each restart is a turn that re-reads the whole context. "Background"
+means the Bash tool's `run_in_background`, which tracks the command and wakes
+the session when it exits; never a trailing `&` (untracked: the merge's line
+wakes no one). A hook in every role (`tools/bg-check.py`) refuses
+`pr-watch.sh` and `state.sh watch` / `wait` ending in `&`; the same holds for
+every wait command in this page.
 
 **`/steward`**, Claude Code's own watch (CI failures, conflicts and review
 comments, up to seven days, a turn for each), starts only from a line the
