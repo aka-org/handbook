@@ -489,7 +489,9 @@ for name in "${names[@]}"; do
     if [ -n "$pid" ] && ! $DRY && [ -t 0 ]; then
       read -r -p "$name: is running (pid $pid). Stop it and start it fresh? [y/N] " yes
       case "$yes" in
-        y|Y|yes) "$HERE/sessions.sh" --stop "$name" "$MAIN" || exit 1; pid=$(live_pid "$id") ;;
+        y|Y|yes) "$HERE/sessions.sh" --stop "$name" "$MAIN" || exit 1; pid=$(live_pid "$id")
+           # the stop closed the window found above: look for it again
+           wid=""; ph=""; read -r wid ph _ < <(find_window "$name") ;;
         *) say "$name: left running"; exit 1 ;;
       esac
     fi

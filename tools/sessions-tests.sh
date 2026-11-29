@@ -29,4 +29,8 @@ ok "the driver's first prompt names the handbook's absolute state.sh" $r
 out=$(HANDBOOK=/h/book bash -c "$fn; first_extra worker")
 [ -z "$out" ]; ok "a worker's first prompt adds nothing" $?
 
+
+# --fresh on a running session: the stop closes its window, so the window is looked up again after it.
+awk '/--stop "\$name" "\$MAIN" \|\| exit 1/{f=1} f&&/find_window "\$name"/{r=1} /cap_ok "\$name" \|\| continue/{if(f)exit} END{exit !r}' "$HERE/sessions.sh"
+ok "--fresh looks the window up again after stopping the running session" $?
 echo "$fail failed"; [ "$fail" = 0 ]
