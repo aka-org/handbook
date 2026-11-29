@@ -148,11 +148,12 @@ the push tool) is read by our scripts and is not a Claude Code layer.
 |---|---|
 | `tools/sessions.sh` | the launcher: one tmux window per brief, the role's settings, resume or `--fresh`, `--stop`, `--list` |
 | `tools/state.sh` | shared state: heavy-job slot, event log (incl. `handoff`), claims, the driver's watch |
-| `tools/context-note.py`, `keepalive.py`, `driver-tick.py` | hooks: a note at 120k / 150k of context (a session hands off and restarts fresh); the driver's cache keep-alive and its tick (five lines of what changed) |
+| `tools/context-note.py`, `keepalive.py`, `driver-tick.py` | hooks: a note at 120k / 150k of context (a session hands off and restarts fresh; at 120k it also records a `near-handoff` event the driver's watch reports, so the driver asks the owner to plan the refresh); the driver's cache keep-alive (one line per poll in `<STATE_DIR>/<project>/keepalive/<id>.log` naming the guard that held it back) and its tick (five lines of what changed) |
+| `tools/bg-check.py` | a hook in every role: refuses `pr-watch.sh` or `state.sh watch`/`wait` ended with a shell `&` (untracked, it never wakes the session); run them as the Bash tool's background run |
 | `tools/cleanup.sh` | remove a finished worktree and its branches in one asked command |
-| `tools/waiting.py`, `usage.sh`, `usage-sessions.py` | what waits on the owner; context and plan usage; tokens per session from the transcripts |
-| `tools/statusline.sh`, `tmux-mark.sh` | the status line (context, plan use); the tab colours: red a question, pale yellow a fresh start due, pale green a finished turn not yet looked at (in that order of precedence) |
-| `tools/commit-check.py`, `role-tests.py`, `status-time.py` | the checks above |
+| `tools/waiting.py`, `usage.sh`, `usage-sessions.py` | what waits on the owner; context and plan usage; tokens per session from the transcripts (`usage.sh --tokens`); `--flow` how the context ran, the fresh-start cost and where a unit should end, `--flow --line NAME` the line for a status file's Usage; `--prompts` the tokens, calls and wall time per prompt, by what started it (typed, tick, event, peer) |
+| `tools/statusline.sh`, `tmux-mark.sh` | the status line (context, plan use); every mark change is logged to `<STATE_DIR>/tmux-marks.log` (when, window, old to new, action, hook message); the tab colours: red a question, pale yellow a fresh start due, pale green a finished turn not yet looked at (in that order of precedence) |
+| `tools/commit-check.py`, `role-tests.py`, `role-settings-tests.py`, `status-time.py` | the checks above; the role files' skill and agent-type cuts are tested by `role-settings-tests.py`; the launcher by `sessions-tests.sh` |
 | `tools/claude-settings.sh`, `automode.py`, `config.sh` | apply the shared settings; fill auto mode's text; read `config.env` |
 | `tools/ghpr` | push a branch and open its pull request as a GitHub App (never merges, never pushes `main`) |
 | `tools/pr-watch.sh` | wait on a pull request with no turn spent; one line and exit when it merges, closes, conflicts, or a check turns red or all green; 8-hour cap |
@@ -181,7 +182,7 @@ it on its own; *owner* means only a line the owner types does.
 | `version-run` | a release that bumps a version key, the job run on it, its before/after read | session | the project's `.claude/skills/` |
 | `phase-close` | every note of a phase checked against the docs and archived; the next brief | session | the project's `.claude/skills/` |
 | `page-check` | the pages on a local cluster with the real images, in a browser at two widths | session | the project's `.claude/skills/` |
-| office files, browser and computer use, calendar and mail (nine plugin skills) | not used here | off: `skillOverrides` in the handbook's `claude/settings.json`; a repository turns one back on in its own settings | the plugin marketplace |
+| every other bundled skill and the `anthropic-skills:*` plugin skills | not used here | off in the role files (`skillOverrides`, `syncClaudeAiSkills: false`); `/code-review` and `/simplify` stay owner-typed (`user-invocable-only`) | Claude Code, the plugin marketplace |
 
 A procedure run more than twice becomes a skill in the repository it
 operates on ([planning.md](planning.md)). The handbook has none of its own:
@@ -260,6 +261,14 @@ a prompt):
   rules, memory and skills. The role settings now remove the tools and
   connectors a role never uses (a bare `deny` rule per tool,
   `disableClaudeAiConnectors`): **a worker starts at 21.0k**.
+- **Role-file cuts, measured 29 Nov** (`claude -p`, first call, sonnet):
+  worker 18.1k to 14.6k, ops 15.5k to 12.3k, driver 18.7k to 15.2k. Skills
+  cut to the project's own five: -3.3k per role (the listing holds every
+  skill's description). Agent types: denying `Agent(statusline-setup)`,
+  `Agent(claude)` and `Agent(Plan)` saves 0.2k (worker, driver) and is
+  adopted; denying also `claude-code-guide` and `web-fetch` saved 0.9k in
+  all but was not kept, since `web-fetch` is the only page reader a role has
+  (no WebFetch tool) and the driver keeps `claude-code-guide`.
 - **Every call re-reads the whole context**, so a turn's cost grows with it:
   about 13k weighted tokens per turn under 100k context, 31k at 200-300k,
   72k above 400k (weights are the published price ratios; the plan's own are
