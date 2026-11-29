@@ -139,5 +139,24 @@
       "**Org-specific CLIs**: `~/repos/handbook/tools/ghpr` (push a branch and open its pull request as the aka-org-automation App); an operational script (`ops/*.sh` of any project) that changes anything is a dry run unless given `--apply`",
       "Routine work happens under the {{REPOS_DIR}}/ prefix"
     ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(~/repos/handbook/tools/usage.sh)",
+      "Bash(~/repos/handbook/tools/usage.sh *)",
+      "Bash(~/repos/handbook/tools/state.sh watch)",
+      "Bash(~/repos/handbook/tools/state.sh watch *)",
+      "Bash(~/repos/handbook/tools/state.sh tail)",
+      "Bash(~/repos/handbook/tools/state.sh tail *)",
+      "Bash(~/repos/handbook/tools/state.sh slot who)",
+      "Bash(~/repos/handbook/tools/sessions.sh --list *)",
+      "Bash(tmux capture-pane *)",
+      "Bash(tmux list-windows *)",
+      "Bash(tmux display-message *)",
+      "Bash(tmux show-window-options *)",
+      "Bash(tmux list-panes *)",
+      "Bash(pyflakes *)",
+      "Bash(shellcheck *)"
+    ]
   }
 }
