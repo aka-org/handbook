@@ -48,5 +48,23 @@ check("a [tick] prompt is counted", s["ticks"] == 1)
 check("the break-even grows as fewer calls remain", u.break_even(80000, 10) > u.break_even(80000, 40) > 80000)
 check("a mention of an event is not the event", not u.HANDOFF.search("grep -n 'state.sh event handoff' sessions.md") and u.HANDOFF.search("cd x && ~/h/tools/state.sh -p p event handoff 'd'") and u.STOP.search("tools/state.sh event stop done"))
 check("a commit is not a mention of one", not u.COMMIT.search("grep -n 'git commit' notes.md") and u.COMMIT.search("cd x && git -C y commit -m z"))
+precs = []
+def pu(ts, text, kind, src="system"): precs.append({"type": "user", "timestamp": ts, "origin": {"kind": kind}, "promptSource": src, "message": {"role": "user", "content": text}})
+def pa(ts, mid, ctx, side=False): precs.append({"type": "assistant", "timestamp": ts, "isSidechain": side, "message": {"id": mid, "usage": {"input_tokens": 10, "cache_creation_input_tokens": 0, "cache_read_input_tokens": ctx - 10}}})
+pu("2026-11-29T10:00:00Z", "do it", "human", "typed")
+pa("2026-11-29T10:00:10Z", "a1", 1000); pa("2026-11-29T10:01:00Z", "a1", 1000); pa("2026-11-29T10:02:00Z", "a2", 2000)
+precs.append({"type": "user", "timestamp": "2026-11-29T10:02:30Z", "promptId": "x", "message": {"role": "user", "content": [{"type": "tool_result"}]}})   # a tool result: not a prompt
+pa("2026-11-29T10:03:00Z", "s1", 99999, side=True)
+pu("2026-11-29T11:00:00Z", "[tick] nothing changed", "human", "typed")
+pa("2026-11-29T11:00:05Z", "a3", 3000)
+pu("2026-11-29T11:30:00Z", "task done", "task-notification")
+pa("2026-11-29T11:30:05Z", "a4", 4000)
+with tempfile.TemporaryDirectory() as d:
+    f = Path(d) / "p.jsonl"
+    f.write_text("".join(json.dumps(r) + "\n" for r in precs))
+    ps = u.read_prompts(str(f))
+check("prompts are split by source; a tool result is not a prompt", [p["source"] for p in ps] == ["typed", "tick", "event"])
+check("calls and tokens per prompt, a response once, sub-agents out", (ps[0]["calls"], ps[0]["tokens"]) == (2, 3000))
+check("wall time runs to the prompt's last call", round((ps[0]["end"] - ps[0]["start"]).total_seconds()) == 120)
 print(f"failures: {fails}")
 sys.exit(1 if fails else 0)
