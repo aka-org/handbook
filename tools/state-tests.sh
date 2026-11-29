@@ -76,6 +76,18 @@ S watch -w 2 >/dev/null; rc=$?; [ $rc = 75 ]; check "watch ignores events alread
 ( sleep 1; S --as a event note 'n2'; S --as a event stop 'x'; sleep 0.5; S --as a event handoff 'R: unit 1 done' ) & out=$(S watch -w 10); rc=$?; wait
 [ $rc = 0 ] && grep -q ' a handoff R: unit 1 done$' <<<"$out"; check "watch's default kinds are blocked-command, clash and handoff (not stop)" $?
 
+( sleep 1; S --as a event near-handoff 'context 121k' ) & out=$(S watch -w 10); rc=$?; wait
+[ $rc = 0 ] && grep -q ' a near-handoff context 121k$' <<<"$out"; check "watch's default kinds include near-handoff" $?
+( sleep 1; S --as w event stop 'mine'; sleep 0.5; S --as a event clash 'other' ) & out=$(S --as w watch -w 10 stop clash); rc=$?; wait
+[ $rc = 0 ] && grep -q ' a clash other$' <<<"$out"; check "watch skips the watching session's own lines" $?
+
+# a handoff warns when the status file is over 6 KB
+HR=$T/hrepo; git init -q -b main "$HR"; mkdir -p "$HR/notes/status"
+head -c 7000 /dev/zero | tr '\0' x > "$HR/notes/status/big.md"; echo small > "$HR/notes/status/small.md"
+err=$(cd "$HR" && S --as big event handoff 'x' 2>&1 >/dev/null); grep -q 'status/big.md is 7 KB' <<<"$err"; check "a handoff with a status file over 6 KB warns" $?
+err=$(cd "$HR" && S --as small event handoff 'x' 2>&1 >/dev/null); [ -z "$err" ]; check "a handoff with a short status file is quiet" $?
+err=$(cd "$HR" && S --as none event handoff 'x' 2>&1 >/dev/null); [ -z "$err" ]; check "a handoff with no status file is quiet" $?
+
 # a repository job runs only as on origin/main
 R=$T/jobrepo; git init -q -b main "$R" && printf '#!/bin/sh\necho ran\n' > "$R/job.sh" && chmod +x "$R/job.sh"
 git -C "$R" add job.sh && git -C "$R" -c user.email=t@t -c user.name=t commit -q -m j && git -C "$R" update-ref refs/remotes/origin/main HEAD
