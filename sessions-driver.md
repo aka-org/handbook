@@ -150,7 +150,14 @@ driver's tmux window, at most 6 times between the owner's prompts, between
 08:00 and 23:00, while the context is under 200k and `claude agents --json`
 shows the driver idle (never into a question dialog, which queues the wake:
 measured) and the owner is not at the window (not the current window of an
-attached client with input in the last 5 minutes, and an empty prompt line).
+attached client with input in the last 5 minutes, and no typed text in the
+prompt line; the dim suggestion Claude Code shows there is not typed text).
+`claude agents` reports a driver whose turn ended with its watch still running
+as `busy` (measured 29 Nov: the driver sat idle 87 min with its watch armed
+and no wake); the pane's footer tells that from a turn in progress (`esc to
+interrupt`), and only the latter blocks. Each poll writes one line to
+`<STATE_DIR>/<project>/keepalive/<session id>.log` (`wake`, or `skip` and the
+guards that failed), so a missed wake names its cause.
 The text is the output of [tools/driver-tick.py](tools/driver-tick.py), at
 most five lines of what changed since the last tick: new event lines,
 "Waiting on the user" items added or answered, sessions past 150k, pull
