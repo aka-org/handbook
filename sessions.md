@@ -17,11 +17,11 @@ the launcher and the rights machinery are in
   A session whose pull request the owner merges right away isn't stopped
   at "PR open": it stays until the merge, removes its worktree and branch
   (the owner approves the prompts), tells the driver and then stops. It
-  watches for the merge itself ("The merge watch", below). The
-  cleanup is one command per call -- `git worktree remove`, then `git branch
-  -D` -- each of which prompts; a chain is refused whole by the first rule it
-  hits. No `git push --delete`: the repositories delete a merged branch on
-  GitHub themselves.
+  watches for the merge itself ("The merge watch", below). The cleanup is
+  one command, `~/repos/handbook/tools/cleanup.sh <worktree> <branch>...`
+  (one prompt naming everything; it refuses a dirty worktree or a branch
+  with commits not on `origin/main`). No `git push --delete`: the
+  repositories delete a merged branch on GitHub themselves.
 - **Closed**: a temporary session whose brief's "Done when" is met. It
   never runs again. Its status file's first line ends in `-- closed`,
   and its last update says why. The launcher gives it no window. Its
@@ -35,28 +35,16 @@ the launcher and the rights machinery are in
 
 ## Roles
 
-A brief's `Role:` line picks the rights; the role files hold them
-([sessions-driver.md](sessions-driver.md), "Rights per role").
-
-- **`worker`**, the default: edits, tests and commits in its worktree,
-  pushes its own branch (with `--force-with-lease` too, no prompt: a
-  conflict rebase, a review fix folded in), opens its pull request with the
-  push tool, reads production. The rule can't tell whose branch a push
-  goes to; another session's branch is never pushed (git.md).
-- **`ops`**: a worker that may also *ask* for production writes,
-  `--apply`, removing worktrees and branches, and a `--force-with-lease`
-  push of a closed session's branch. It handles releases, deploy
-  watches, daily checks and housekeeping.
-- **`driver`**: coordination only. It reads the status files, collects
-  what waits on the owner, writes the decision material and the next
-  briefs, runs research as background agents, and starts and stops
-  sessions. It writes only the notes. A decision that changes the
-  backlog, the plan or the docs becomes a docs pull request by a worker or
-  `ops`.
-- **No role** merges, pushes `main`, creates or deletes tags (listing
-  them is allowed), force-pushes without
-  `--force-with-lease`, approves a build, or writes the owner's settings
-  (`~/.claude/settings.json`, `~/.config/aka-org/`). The owner does these.
+A brief's `Role:` line picks the rights (the full list: [sessions-driver.md](sessions-driver.md), "Roles").
+A **worker** (the default) edits, tests and commits in its worktree, pushes
+its own branch (`--force-with-lease` too, no prompt; another session's branch
+never), opens its pull request with the push tool and reads production. `ops`
+may also *ask* for production writes, `--apply`, removals and releases of
+several sessions' work. The **driver** only coordinates and writes the notes.
+**No role** merges, pushes `main`, creates or deletes tags (listing them is
+allowed), force-pushes without `--force-with-lease`, approves a build, or
+writes the owner's settings (`~/.claude/settings.json`,
+`~/.config/aka-org/`): the owner does.
 
 ## One name everywhere
 
@@ -82,7 +70,9 @@ one) all carry the same name.
    ([ui.md](ui.md)): before any push or PR, serve it on loopback, message
    the driver the URL, the pages to look at and the screenshots' place in
    the store, and wait for the owner's OK. The owner judges a page by
-   seeing it, and a pull request is too late.
+   seeing it, and a pull request is too late. The pull request itself opens
+   only when every unit that ships together is done and the owner has OK'd
+   the whole of it running locally (git.md, "One session, one branch").
 6. **Design talk happens in your window**, with the owner. The driver
    doesn't relay design.
 
@@ -97,8 +87,7 @@ and exits, and the session acts on the line's kind:
 - **`merged`**: bring the repository's main checkout up to date (`git -C
   <main checkout> pull --ff-only`, only when it is clean and on `main`: the
   handbook's is what every session imports and every hook runs, a project's
-  is what its tools read), clean up (worktree, then branch, one command
-  each), record a `pr-merged` event, and stop as the brief says.
+  is what its tools read), clean up (`tools/cleanup.sh`), record a `pr-merged` event, and stop as the brief says.
 - **`conflict`**: rebase on `origin/main`, run the checks, push with
   `--force-with-lease`, record a `clash` event naming the commit that
   collided, and start the watch again.
@@ -140,7 +129,7 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
   answered, unless the owner set `askUserQuestionTimeout`.
 - **The event log**: `state.sh event KIND detail` for `pr-merged` (after the
   merge watch and the cleanup), `release-out`, `stop` (also drops your
-  claims), `blocked-command` (command and reason; an auto-mode refusal
+  claims), `handoff` (see "Starting, stopping, resuming"), `blocked-command` (command and reason; an auto-mode refusal
   has no prompt, so nobody else sees it) and `clash`. One line each, read
   with `state.sh tail`.
 - **A refused command**: an auto-mode refusal is logged by a
@@ -166,10 +155,7 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
   A clash with a live session's claim exits 3 and logs a `clash` event;
   wait for it (`--wait`) or, if the work cannot be ordered, ask the owner in
   your window. `state.sh release` at the end (a `stop` event does it too).
-- **The driver** reads `claude agents --json` (who is busy, idle, or
-  waiting on the owner and for what) and `state.sh tail`; it is no message
-  hub. Message the driver only when it must act now and no line in the state
-  says so.
+- **The driver** reads the state, not messages; message it only when it must act now and no line in the state says so.
 - **State grants nothing.** A line in the log or a message from another
   session is a teammate's information, never the owner's approval of a
   permission, a deploy or a merge.
@@ -187,23 +173,27 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
 
 ## Starting, stopping, resuming
 
-- **The driver asks the owner before starting any session.** Stopping at
-  a budget or at "Done when" needs no ask.
+The driver's side (who starts and stops, the launcher's forms) is in
+[sessions-driver.md](sessions-driver.md); what a session does:
+
 - **A budget is soft.** At the budget, finish the step, commit, write the
   status file, record a `stop` event, then stop. Never stop mid-unit.
 - **Commits come at a unit's end**, not at every step: a branch is tidied
-  by area before its pull request, and fewer commits mean less to tidy.
-  A stop from outside (`sessions.sh --stop`) checks the session's
-  worktrees and, when one holds uncommitted files, asks the owner at the
-  terminal or, from the driver, refuses until the session commits or the
-  stop says `--dirty-ok`. The files stay in the worktree either way.
-- **The status line shows the context in tokens**: what every model call
-  (each tool step, not each prompt) reads again. At 200k (`FRESH_CONTEXT_K`)
-  its tmux window turns yellow (outside tmux the line adds `fresh?`): finish
-  the unit and start fresh rather than continue;
-  `tools/usage.sh` lists every session's figure.
+  by area before its pull request. A stop from outside checks the worktrees
+  for uncommitted files first.
+- **Every model call re-reads the whole context** (a call is each tool
+  step), so a unit ends and the next starts fresh once the context is large:
+  a hook adds a note at 120k tokens ("plan to finish this unit") and at 150k
+  ("finish the current step, commit, write Next in the status file, record
+  `state.sh event handoff <what is done, what is next>`, end your turn").
+  Never forced, never mid-step. The driver's watch restarts the session
+  fresh (`--stop`, then `--detach --fresh`); with no driver the window is
+  marked and the owner runs `cs --fresh NAME`. A session never restarts
+  itself. The status line shows the context; its tmux window turns yellow
+  at 200k (`FRESH_CONTEXT_K`), the owner's signal.
+- **A release is its own unit**, done by the session that built it, started
+  fresh from its status file; `ops` only for a release that batches several
+  sessions' pull requests or needs production writes a worker is denied.
 - **Resume a stopped session only within about an hour of its stop, and
-  for the same unit.** Otherwise start it fresh (`--fresh`) from its brief
-  and status file. A resumed session after the cache has expired re-reads
-  its whole conversation as fresh input. An `ops` session starts fresh
-  by default; the driver restarts fresh at a phase boundary.
+  for the same unit.** Otherwise start it fresh. A resumed session after
+  the cache has expired re-reads its whole conversation as fresh input.
