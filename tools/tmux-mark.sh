@@ -53,8 +53,8 @@
 # that), and a finished turn shows only when nothing else does. PostToolUse runs on every
 # tool call, so "off" costs one tmux query and changes only a marked window.
 # Outside tmux (no $TMUX_PANE, and no WINDOW for "seen") it does nothing. It
-# reads nothing from the hook's stdin, never fails the hook (always exits 0), and changes only the
-# window's name, @fresh and its style.
+# reads the hook's JSON only to log why a window turned "!" (marks log), never fails the hook (always exits 0), and changes only the
+# window's name, @fresh and its style (and appends to the marks log).
 if [ "${1:-}" = seen ]; then
   T=${2:-}; [ -n "$T" ] || exit 0
 else
@@ -75,8 +75,23 @@ paint() {
        else tmux set-window-option -u -t "$T" window-status-style; fi ;;
   esac 2>/dev/null
 }
+ACTION=${1:-}
+# One line per change of mark in the marks log (MARK_LOG, default
+# <STATE_DIR>/tmux-marks.log): when, window, old -> new name, the action, and
+# for a "!" what the hook said (notification type and message), so a red tab
+# with no prompt can be traced to its cause.
+log_mark() {
+  local why="" dir
+  if [ "${1#!}" != "$1" ] && [ -n "${input:-}" ]; then
+    why=$(python3 -c 'import json,sys
+d = json.load(sys.stdin)
+print(" ".join(str(d.get(k, "")) for k in ("hook_event_name", "notification_type", "tool_name", "message")).strip()[:160])' <<<"$input" 2>/dev/null)
+  fi
+  dir=${STATE_DIR:-$HOME/.local/state}
+  printf '%s\t%s\t%s -> %s\t%s\t%s\n' "$(date '+%F %R %Z')" "$bare" "$name" "$1" "$ACTION" "$why" >> "${MARK_LOG:-$dir/tmux-marks.log}" 2>/dev/null
+}
 # Renames the window to $1 (when it differs) and paints it.
-mark() { [ "$1" = "$name" ] || { tmux rename-window -t "$T" "$1"; paint "$1" "$fresh"; }; }
+mark() { [ "$1" = "$name" ] || { log_mark "$1"; tmux rename-window -t "$T" "$1"; paint "$1" "$fresh"; }; }
 case "${1:-}" in
   on)   mark "!$bare" ;;
   notify) sid_=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("session_id",""))' <<<"$input" 2>/dev/null)
