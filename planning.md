@@ -25,6 +25,11 @@
 
 ## Phases and briefs
 
+- **A brief and its status file stay short**: a brief under about 8 KB, a
+  status file under about 6 KB (the launcher warns at a start). History goes
+  to the archive at a unit's or phase's end; a session reads both whole at
+  every start. A brief names files and sections, never the backlog whole.
+
 - **Work runs in phases of a plan**, each handed to a fresh session with
   a brief.
 - **Closing a phase** (the project's `phase-close` skill runs it):

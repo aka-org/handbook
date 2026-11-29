@@ -75,6 +75,11 @@
 
 ## Releases
 
+- **A release is its own unit**, done by the session that built the work,
+  started fresh from its status file; `ops` only for a release batching
+  several sessions' pull requests, or one that needs production writes a
+  worker is denied.
+
 - **A pull request meant to reach production on its own carries its
   release**: its last commit renames `CHANGELOG.md`'s `## Unreleased` to
   the next `## X.Y.Z` (subject `Release X.Y.Z`). Merging it is the

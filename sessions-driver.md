@@ -301,6 +301,16 @@ What costs the plan's usage, measured on this workstation's transcripts
 - **Commands whose output no session needs** run in a separate terminal;
   `! <command>` in a session costs no call, but its output joins the
   context for good. Ask for short outputs.
+- **Cost facts** (measured, 29 Nov): a fresh start is ~41.5k tokens, ~21k
+  with the role files' tool cut; `/clear` is a fresh start; a background
+  wait (`pr-watch.sh`, `state.sh wait`) costs nothing; a wake typed during an
+  open question dialog is queued until it closes, so a session waiting on a
+  dialog cannot be kept warm.
+- **Self-handoff not adopted**: a session restarting itself (a `Stop` hook
+  that exits and relaunches it) needs the launcher's `--fresh`, which no
+  worker holds on purpose, would start sessions without the owner's ask and
+  could cut a session with an uncommitted worktree. A handoff goes through
+  the driver, or the owner's `cs --fresh NAME`.
 - **Questions to sessions are numbered**, so each answer names its number.
 - **Checks of production** run as the project's scheduled checks
   (operations.md, "Expected events"), never as an agent's loop.
