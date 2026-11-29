@@ -32,6 +32,12 @@ percentages (tools/usage.sh) are the subscription's own and cannot be
 derived from these tokens: cache reads and writes are weighed
 differently, and the weights are not in the transcripts.
 
+--prompts prints instead the tokens each prompt caused (the calls from one
+prompt to the next, each call's input + cache-write + cache-read), the
+calls and the wall time, summed per session by what started the prompt:
+typed (the owner), tick (the keep-alive), event (a background task's
+notification), peer (another session or a sub-agent's hand-back), continue.
+
 --flow prints instead how each session's context ran (see `flow` below): per
 session the fresh-start cost, the context at each unit's end, handoff and
 stop, the cold resumes, the ticks, and the calls past the break-even line,
@@ -183,6 +189,78 @@ def summarize_flow(fl: dict) -> dict:
             "handoff": handoff, "stop": stop, "cold": fl["cold"], "ticks": fl["ticks"]}
 
 
+def prompt_source(rec: dict, text: str) -> str:
+    """What started a prompt: tick (the keep-alive), typed (the owner), event
+    (a background task's notification), peer (another session or a sub-agent's
+    hand-back), continue (the harness's auto-continuation)."""
+    if text.startswith("[tick]"):
+        return "tick"
+    kind = (rec.get("origin") or {}).get("kind")
+    return {"human": "typed", "task-notification": "event", "peer": "peer", "auto-continuation": "continue"}.get(kind, kind or "other")
+
+
+def read_prompts(path: str) -> list[dict]:
+    """The prompts of one transcript, each with the calls it caused: a prompt is
+    a user record that carries an `origin` (tool results do not); the calls
+    after it, until the next prompt, are its. Tokens are the sum over its calls
+    of input + cache-write + cache-read (what each call read), a response
+    counted once; sub-agent responses are left out."""
+    prompts: list[dict] = []
+    cur = None
+    seen: set = set()
+    with open(path) as fh:
+        for line in fh:
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if rec.get("isSidechain") or rec.get("type") not in ("user", "assistant") or not rec.get("timestamp"):
+                continue
+            when = parse_time(rec["timestamp"])
+            msg = rec.get("message")
+            if not isinstance(msg, dict):
+                continue
+            if rec["type"] == "user":
+                if not isinstance(rec.get("origin"), dict) or "kind" not in rec["origin"]:
+                    continue
+                c = msg.get("content")
+                text = c if isinstance(c, str) else " ".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text") if isinstance(c, list) else ""
+                cur = {"source": prompt_source(rec, text.lstrip()), "start": when, "end": when, "calls": 0, "tokens": 0, "ids": {}}
+                prompts.append(cur)
+                continue
+            use = msg.get("usage")
+            if not use or cur is None:
+                continue
+            key = msg.get("id") or rec.get("uuid")
+            vals = cur["ids"].setdefault(key, [0, 0, 0])
+            for i, f in enumerate(("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")):
+                vals[i] = max(vals[i], int(use.get(f) or 0))
+            cur["end"] = when
+    for p in prompts:
+        p["calls"] = len(p["ids"])
+        p["tokens"] = sum(sum(v) for v in p["ids"].values())
+        del p["ids"]
+    return prompts
+
+
+def prompts_report(by_name: dict) -> None:
+    print(f"{'SESSION':<22}{'SOURCE':<10}{'PROMPTS':>8}{'CALLS':>8}{'TOKENS':>14}{'TOK/CALL':>10}{'WALL-MIN':>10}")
+    total: dict = {}
+    for name, ps in sorted(by_name.items()):
+        rows: dict = {}
+        for p in ps:
+            r = rows.setdefault(p["source"], [0, 0, 0, 0.0])
+            r[0] += 1; r[1] += p["calls"]; r[2] += p["tokens"]; r[3] += (p["end"] - p["start"]).total_seconds() / 60
+        for src, r in sorted(rows.items(), key=lambda kv: -kv[1][2]):
+            print(f"{name:<22}{src:<10}{r[0]:>8}{r[1]:>8}{r[2]:>14,}{r[2] // max(r[1], 1):>10,}{r[3]:>10.0f}")
+            t = total.setdefault(src, [0, 0, 0, 0.0])
+            for i in range(4):
+                t[i] += r[i]
+    print()
+    for src, r in sorted(total.items(), key=lambda kv: -kv[1][2]):
+        print(f"{'all':<22}{src:<10}{r[0]:>8}{r[1]:>8}{r[2]:>14,}{r[2] // max(r[1], 1):>10,}{r[3]:>10.0f}")
+
+
 def median(xs):
     xs = sorted(xs)
     return xs[len(xs) // 2] if xs else 0
@@ -252,6 +330,7 @@ def main() -> int:
     ap.add_argument("--until")
     ap.add_argument("--flow", action="store_true", help="how each session's context ran, and the rule it tests")
     ap.add_argument("--line", action="store_true", help="with --flow: the one status-file line per named session")
+    ap.add_argument("--prompts", action="store_true", help="tokens, calls and wall time per prompt, by what started it")
     a = ap.parse_args()
     since = parse_time(a.since) if a.since else None
     until = parse_time(a.until) if a.until else None
@@ -274,6 +353,18 @@ def main() -> int:
         files = [os.path.join(tdir, i + ".jsonl") for i, n in by_id.items() if n in a.names]
     else:
         files = sorted(glob.glob(os.path.join(tdir, "*.jsonl")))
+    if a.prompts:
+        by_name = {}
+        for f in files:
+            if os.path.exists(f):
+                ps = read_prompts(f)
+                if ps:
+                    by_name.setdefault(by_id.get(os.path.basename(f)[:-6], os.path.basename(f)[:8]), []).extend(ps)
+        if not by_name:
+            print("no transcripts", file=sys.stderr)
+            return 1
+        prompts_report(by_name)
+        return 0
     if a.flow or a.line:
         by_name: dict = {}
         for f in files:
