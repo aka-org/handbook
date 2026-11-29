@@ -311,6 +311,16 @@ Checklist; the first group is the repository's, the second the machine's.
       shell function, the store served.
 - [ ] The repository's timers for its scheduled checks.
 
+**Not adopted, with the measured reason** (pokechamps
+`notes/proposal_context.md`): role or area splits (sync, web, api, simulator,
+jobs): the start is the same for every area, 0 tokens saved; a
+subdirectory `CLAUDE.md`: the project file is 0.7k tokens; path rules: they
+load after work on a file has begun; area pages as skills: they are already
+read on demand and a skill costs listing tokens; a shorter handbook core: at
+most 1k tokens and the rules sessions keep missing; the driver on demand only
+(P1): 20% of the week's spend, kept warm by the keep-alive instead; a
+session restarting itself: it would start sessions without the owner's ask.
+
 ## Adapting it
 
 Keep the five ideas; change the nouns. The organisation name, the push tool's
