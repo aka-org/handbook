@@ -10,7 +10,7 @@
 #   slot who [NAME]                     who holds the slot (NAME default heavy)
 #   event KIND [DETAIL...]              append a line to the event log; KIND is
 #                                       pr-merged, release-out, blocked-command,
-#                                       stop, clash or note
+#                                       stop, clash, handoff or note
 #   event KIND --file F                 the same, the detail read from file F:
 #                                       the role rules match a command's whole
 #                                       text, so a detail quoting a refused
@@ -22,8 +22,7 @@
 #                                       blocked-command event; never fails
 #   watch [-w SECS] [KIND...]           block until a NEW event of one of the
 #                                       KINDs is appended (default
-#                                       blocked-command, clash, stop, pr-merged,
-#                                       release-out); prints it; exit 75 after
+#                                       blocked-command, clash, handoff); prints it; exit 75 after
 #                                       SECS. The driver's free watch: a
 #                                       background Bash, no turn until a line
 #   wait KIND [PATTERN] [-w SECS]       block until an event of KIND whose line
@@ -129,13 +128,17 @@ case "$cmd" in
     ;;
   event)
     kind=${1:-}; shift || true
-    case "$kind" in pr-merged|release-out|blocked-command|stop|clash|note) ;; *) die "event KIND: pr-merged, release-out, blocked-command, stop, clash or note" ;; esac
+    case "$kind" in pr-merged|release-out|blocked-command|stop|clash|handoff|note) ;; *) die "event KIND: pr-merged, release-out, blocked-command, stop, clash, handoff or note" ;; esac
     if [ "${1:-}" = --file ]; then
       [ -r "${2:-}" ] || die "event --file: cannot read '${2:-}'"
       set -- "$(cat "$2")"
     fi
     printf '%s %s %s %s\n' "$(now)" "$me" "$kind" "$(oneline "$*")" >> "$LOG"
     if [ "$kind" = stop ]; then "$0" -p "$PROJECT" --as "$me" release; fi
+    # A handoff: the session is at its fresh-start line and ends its turn; the
+    # driver's watch restarts it, and with no driver the window's `!` mark
+    # tells the owner to run `cs --fresh NAME`.
+    if [ "$kind" = handoff ] && [ -n "${TMUX_PANE:-}" ]; then "$HERE/tmux-mark.sh" on </dev/null >/dev/null 2>&1; fi
     ;;
   denied)
     # The hook's input; a parse failure still logs the refusal, never blocks.
@@ -157,7 +160,7 @@ print("%s: %s -- %s" % (d.get("tool_name", "?"), " ".join(str(what).split())[:16
     while [ $# -gt 0 ]; do
       case "$1" in -w) secs=$2; shift 2 ;; *) kinds+=("$1"); shift ;; esac
     done
-    [ ${#kinds[@]} -gt 0 ] || kinds=(blocked-command clash stop pr-merged release-out)
+    [ ${#kinds[@]} -gt 0 ] || kinds=(blocked-command clash handoff)
     from=$(wc -l < "$LOG")
     end=$(( ${secs:+$(date +%s)+secs} + 0 ))
     while :; do
