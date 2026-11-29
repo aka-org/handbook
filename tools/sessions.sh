@@ -427,6 +427,14 @@ cap_ok() {
   return 1
 }
 
+# A brief or status file that is large is read whole at every start (about
+# 3.7 bytes a token): say so, so it is trimmed before the start, not after.
+warn_size() {
+  local f=$1 max=$2 what=$3 n
+  n=$(wc -c < "$f" 2>/dev/null) || return 0
+  [ "$n" -le "$max" ] || say "$name: $what is $((n / 1000)) KB (over $((max / 1000)) KB, about $((n * 10 / 37 / 1000))k tokens at every start): trim it ($what: sessions-driver.md, 'The owner's practice')" >&2
+}
+
 for name in "${names[@]}"; do
   if retired "$name"; then
     say "$name: retired (notes/status/$name.md says closed); no window"
@@ -442,6 +450,8 @@ for name in "${names[@]}"; do
     continue
   fi
   note=1
+  warn_size "$MAIN/notes/next_agent_brief_$name.md" 8000 "brief"
+  warn_size "$MAIN/notes/status/$name.md" 6000 "status file"
   role=$(role_of "$name"); model=$(model_of "$name")
   settings=$(role_settings "$role")
   claude_cmd="$CLAUDE"
