@@ -2,11 +2,13 @@
   "$comment": "The ops session (releases, deploy watches, standing duties; started on demand), passed by tools/sessions.sh with --settings: a worker that may also ask for production writes and --apply; pushes its branches and opens pull requests; never merges, tags, approves a build, pushes main or applies the owner's Claude settings; asked before a worktree removal, a branch deletion or a --force-with-lease push (rebasing a closed session's branch).",
   "permissions": {
     "deny": [
+      "Agent",
+      "Bash(*claude-settings.sh*--apply*)",
       "Bash(gcloud builds approve*)",
       "Bash(gh * merge *)",
       "Bash(gh pr merge*)",
       "Bash(gh release*)",
-      "Bash(*claude-settings.sh*--apply*)"
+      "ListAgents"
     ],
     "ask": [
       "Bash(gcloud * add*)",

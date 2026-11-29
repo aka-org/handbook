@@ -202,7 +202,15 @@
     ]
   },
   "permissions": {
-    "deny": []
+    "deny": [
+      "Artifact",
+      "CronCreate",
+      "CronDelete",
+      "CronList",
+      "ReportFindings",
+      "ScheduleWakeup",
+      "SendFeedback"
+    ]
   },
   "expand": {
     "deny": [
@@ -269,5 +277,6 @@
       "Bash({state} slot run heavy -- {slot_job})",
       "Bash({state} slot run heavy -- {slot_job} *)"
     ]
-  }
+  },
+  "disableClaudeAiConnectors": true
 }

@@ -28,7 +28,8 @@
       "Bash(gsutil rsync *)",
       "Bash(terraform *apply*)",
       "Bash(terraform *destroy*)",
-      "Bash(tools/bootstrap*)"
+      "Bash(tools/bootstrap*)",
+      "ListAgents"
     ],
     "allow": [
       "Bash(kubectl get *)",

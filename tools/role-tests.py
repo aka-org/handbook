@@ -4,7 +4,9 @@
 usage: role-tests.py [--tests FILE] [--fragment FILE] [--env FILE] [-v]
 
 For every case in the tests file -- {"role", "tool", "input", "expect"},
-`tool` Bash (input: a command) or Edit / Write (input: a file path),
+`tool` Bash (input: a command), Edit / Write (input: a file path) or any
+other tool's name (input: the name again; `deny` means a bare deny rule removes
+the tool from the session),
 `expect` one of allow, ask, deny, prompt -- it builds the role's settings
 with tools/roles.py (the same function `sessions.sh` runs at every start,
 from the fragment and env given; default the handbook's own fixture,
@@ -110,6 +112,10 @@ def parse(rule: str):
 
 
 def decide_one(perms: dict, tool: str, text: str) -> str:
+    if tool not in ("Bash", "Edit", "Write"):
+        # any other tool: the case's input is the tool's name; a bare rule
+        # in `deny` removes it ("deny"), otherwise nothing decides ("prompt")
+        return "deny" if text in perms.get("deny", []) else "prompt"
     kinds = {"Edit": ("Edit", "Write"), "Write": ("Edit", "Write"), "Bash": ("Bash",)}[tool]
     for level in ("deny", "ask", "allow"):
         for rule in perms.get(level, []):
