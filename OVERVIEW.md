@@ -71,7 +71,42 @@ the build, then a read-only watch of production. ([git.md](git.md))
 
 **Phase close.** When a phase ends, every note it left is checked against
 the durable docs, archived outside the repository, and the next brief is
-written. A procedure run more than twice becomes a skill.
+written. ### Skills examined and left off
+
+Each skill's own description was read (30 Nov), not only its use: nobody ran
+any of these in 14 days, and a skill costs its description in every first
+call (about 3.3k tokens for all of them).
+
+| Skill | Why it is off |
+|---|---|
+| `run` | `page-check` already runs the pages on the local cluster with the real images |
+| `init`, `update-config`, `keybindings-help` | the project has its `CLAUDE.md`; the owner's settings are not a session's to edit |
+| `loop`, `schedule` | no session crons; timers on the workstation do scheduled checks |
+| `ship`, `steward` | `ghpr` and `pr-watch.sh` do this with no turn per event; both owner-typed |
+| `claude-api` | no code here calls the API; its broad description made it fire twice |
+| `claude-approvals`, `plugin-authoring` | not used |
+| `artifact-*` | no artifacts are made here |
+
+To try next (week of 7 Dec, in the backlog): `/simplify`, `/code-review`,
+`/security-review` (owner-typed now, on in one session's settings for the
+trial); later `dataviz` (when a chart is redesigned) and the
+`anthropic-skills:*` set (`deep-research`, `docs`, `skill-creator`). To
+turn one on for a session: a `skillOverrides` entry in that session's
+settings.
+
+### Agent types
+
+The Agent tool lists each type's description in every first call. Kept:
+`general-purpose`, `Explore` (searches), `web-fetch` (the only page reader a
+role has), and for the driver `claude-code-guide`. Denied for the worker and
+the driver: `statusline-setup` (edits the status line, owner's setting),
+`claude` (a catch-all; the same work goes to `general-purpose`) and `Plan`
+(the planning sub-agent; plan mode, which a session enters itself, is a
+different thing and is untouched). The three cost 0.2k tokens, so this is
+reversible and small; the types used in 14 days were `web-fetch` (68),
+`general-purpose` (12) and `claude-code-guide` (7), none of the denied.
+
+A procedure run more than twice becomes a skill.
 ([planning.md](planning.md))
 
 ## How best practice is enforced
