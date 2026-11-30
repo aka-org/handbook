@@ -23,6 +23,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 PAGE="$HERE/../workstation.md"
 OFFLINE=false; [ "${1:-}" = "--offline" ] && { OFFLINE=true; shift; }
 FAILED=0
+. "$HERE/config.sh"
 export PATH="$HOME/.local/bin:$HOME/google-cloud-sdk/bin:$PATH"
 
 say() { printf '  %-5s %s\n' "$1" "$2"; }
@@ -42,7 +43,7 @@ for project in "$@"; do
 done
 
 while IFS='|' read -r _ path what owner mode check how _; do
-  path=$(unbt "$path"); owner=$(trim "$owner"); mode=$(trim "$mode"); check=$(unbt "$check"); how=$(trim "$how")
+  path=$(unbt "$path"); path=${path//\{SSH_KEY\}/$SSH_KEY}; owner=$(trim "$owner"); mode=$(trim "$mode"); check=$(unbt "$check"); how=$(trim "$how")
   sev=FAIL; [ "$owner" = tool ] && sev=warn
   files=$(compgen -G "${path/#\~/$HOME}")
   if [ -z "$files" ]; then bad "$sev" "$path missing" "$how"; continue; fi
@@ -57,7 +58,7 @@ while IFS='|' read -r _ path what owner mode check how _; do
   f=${files%%$'\n'*}
   case "$check" in
     private|present|"") ok=true; msg="" ;;
-    ssh-github) ssh -G github.com </dev/null 2>/dev/null | grep -qxE "identityfile (~|$HOME)/.ssh/homelab" && ok=true || { ok=false; msg="doesn't name ~/.ssh/homelab for github.com"; } ;;
+    ssh-github) ssh -G github.com </dev/null 2>/dev/null | grep -qxiE "identityfile (~|$HOME)/${SSH_KEY#"$HOME"/}" && ok=true || { ok=false; msg="doesn't name $SSH_KEY for github.com"; } ;;
     shared) "$HERE/claude-settings.sh" >/dev/null 2>&1 && ok=true || { ok=false; msg="differs from the handbook's shared settings"; } ;;
     grep:*) grep -qF -- "${check#grep:}" "$f" && ok=true || { ok=false; msg="lacks \"${check#grep:}\""; } ;;
     contexts:*) ok=true; for c in $(echo "${check#contexts:}" | tr , ' '); do kubectl config get-contexts -o name 2>/dev/null | grep -qx "$c" || { ok=false; msg="no kube context $c"; }; done ;;
