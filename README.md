@@ -1,5 +1,19 @@
 # handbook
 
+One person's working method for running several Claude Code sessions at
+once, published as it is used: rules every session loads, role permissions,
+and the shell and Python tools that enforce them. It is written for a
+Linux workstation and one owner's habits (paths such as `~/repos` and
+`~/.config/aka-org/` are that setup's). It is shared in case it is useful to
+copy from; there is no support and no promise that it fits another setup, and
+issues and pull requests from outside may go unanswered. Licensed under the
+[MIT licence](LICENSE).
+
+It is not an Anthropic product and is not endorsed by Anthropic. It is a set
+of rules and scripts written for people who use Claude Code; "Claude" and
+"Claude Code" are Anthropic's names, and the other product names below belong
+to their owners.
+
 How work is done in aka-org's repositories, whatever the project: the
 documentation style, commits and pull requests, releases, runbooks, the
 backlog, measuring before claiming, and how to work with the owner. Each
@@ -102,6 +116,23 @@ it.
 | [roles/](roles/) | the rights per role every project shares (`worker`, `ops`, `driver`) and the lists they expand with; a project adds its own targets in `.claude/roles/project.json`, merged by `tools/roles.py` |
 | [config.example.env](config.example.env) | the workstation settings (`~/.config/aka-org/config.env`: repository, handbook, push-tool, archive and state paths), read by `tools/config.sh`; every key has a default |
 | [tools/](tools/) | the sessions' launcher `sessions.sh`; the status line, the waiting mark, `usage.sh`, `waiting.py` (what waits on the owner, from the status files), `role-tests.py` (the role rules' cases), `automode.py`; `claude-settings.sh`; `usage-sessions.py` (`usage.sh --tokens`: tokens per session from the transcripts; `--flow`: how the context ran; `--prompts`: tokens per prompt by source) with `usage-sessions-tests.py`, `store-server.sh` and `store-move.sh` (the reading store, `workstation.md`), `commit-check.py` and its `commit-check-tests.py`, the commit check every repository's commits run through (a user-level hook); `status-time.py`, the hook that checks a status file's Updated line against the clock; `render-review.sh`, a review file rendered into the store; `worktrees.sh` (a repository's worktrees and which can go; a project's `ops/worktrees.sh` calls it), `state.sh`, the sessions' shared state (the heavy-job slot, the event log, claims, the driver's watch) and its `state-tests.sh`; `context-note.py` (a hook: a note at 120k / 150k of context, a session's handoff), `keepalive.py` and `driver-tick.py` (the driver's cache keep-alive and its five-line tick) with `keepalive-tests.py`, `role-settings-tests.py` (the role files' tool, skill and agent-type cuts), `bg-check.py` (a hook in every role: refuses a wait command ended with `&`) with `bg-check-tests.py`, `sessions-tests.sh` (the launcher's dry run on a scratch project), `tmux-mark-tests.sh` (the tab marks on a scratch tmux), `cleanup.sh` (a finished worktree and its branches, one asked command); `pr-watch.sh`, a session's wait on its pull request (one line when it merges, conflicts or a check turns red or green; `sessions.md`, "The merge watch") and its `pr-watch-tests.sh`; `claude-settings-tests.sh`, `claude-settings.sh` checked on throwaway files |
+
+## Tools it uses
+
+None of these is copied into this repository: the scripts call them when
+they are installed, and each keeps its own licence (as last checked; read
+the project's own terms before relying on this list).
+
+| Tool | Used for | Licence |
+|---|---|---|
+| Claude Code | the sessions the rules are written for | Anthropic's commercial terms (not open source) |
+| `git`, `tmux`, `flock`, `rsync` | worktrees; the session windows; the shared-state lock; the store move | GPL-2.0 (`git`, `flock` from util-linux), ISC (`tmux`), GPL-3.0 (`rsync`) |
+| Python 3 and `pyflakes` | the tools and their tests; the static check | PSF licence; MIT |
+| `jq`, `shellcheck` | the static checks on shell and JSON | MIT; GPL-3.0 |
+| `gitleaks` | the secret scan in the commit check | MIT |
+| `gh` (GitHub CLI) | pull-request and repository calls | MIT |
+| Docker, Node.js, `marked` (via `npx`) | `render-review.sh` renders a Markdown file | Apache-2.0; MIT; MIT |
+| Terraform, `kubectl`, `gcloud` | named in the operations pages and the role rules for infrastructure work | BUSL-1.1 (Terraform 1.6 and later); Apache-2.0; Google's Cloud SDK terms |
 
 ## Changing it
 
