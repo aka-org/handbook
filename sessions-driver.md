@@ -82,7 +82,7 @@ ones the driver's role allows; the driver never stops or restarts itself
 ## The launcher
 
 [tools/sessions.sh](tools/sessions.sh) `<project dir>` opens a project's
-sessions in one tmux session named after the project (`pokechamps`), a
+sessions in one tmux session named after the project (`myapp`), a
 window per brief in its `notes/`: a session that has a conversation is
 resumed (`claude -r <id>`), a new one is started on its brief with an ID
 the launcher chooses (`claude --session-id <uuid> -n <name>`) and records
@@ -133,7 +133,7 @@ the handbook's checkout up to date first (only when clean and on `main`).
   switches. `--help` prints the launcher's header. On the workstation,
   `cs [project] [NAME...]` (a function in `~/.bashrc`) runs the launcher on
   the given project, the current directory's, or from any other directory
-  the one whose notes hold NAME's brief (`cs R-site2`, `cs pokechamps`); a
+  the one whose notes hold NAME's brief (`cs R-site2`, `cs myapp`); a
   project may also keep a one-line call of it (its docs name it). The repositories and their projects: [repos.md](repos.md).
 - **A second project** needs only its `notes/` with briefs (and, for
   rights per role, its `.claude/roles/`); nothing in the launcher changes.
@@ -281,7 +281,7 @@ same commit.
 ## The owner's practice
 
 What costs the plan's usage, measured on this workstation's transcripts
-(the numbers: pokechamps' `notes/research/seamless.md`, unit 2):
+(the numbers: the owner's measurement notes, kept in the application's repository):
 
 - **Every model call re-reads the session's whole context**, and a call is
   each tool step, not each prompt: a session's context grows from ~45k at a
@@ -326,7 +326,7 @@ What costs the plan's usage, measured on this workstation's transcripts
   open question dialog is queued until it closes, so a session waiting on a
   dialog cannot be kept warm.
 - **When a unit's end should fall** (measured 29 Nov, 46 briefed starts of
-  pokechamps over 22-29 Nov, `usage.sh --tokens --flow`): the first call of a
+  one application over 22-29 Nov, `usage.sh --tokens --flow`): the first call of a
   start is 44k; the context at the first edit, after the brief, the status
   file and the named files are read, is X = 101k (quartiles 86k / 101k /
   137k). Going on at context C costs 0.1 x (C - X) more per call than a

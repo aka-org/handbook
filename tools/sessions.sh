@@ -5,8 +5,8 @@
 # tools/sessions.sh --help
 #
 # Opens a project's Claude Code sessions in one tmux session named after
-# the project (the basename of its main checkout: ~/repos/pokechamps ->
-# `pokechamps`), one window per session, named after it (sessions-driver.md: one
+# the project (the basename of its main checkout: ~/repos/myapp ->
+# `myapp`), one window per session, named after it (sessions-driver.md: one
 # name for the brief, the status file, the worktree, the window and the
 # session). Each project gets its own tmux session; `Ctrl-b s` switches
 # between them. Run from a WSL shell; running it again re-attaches and
@@ -21,7 +21,7 @@
 # notes/ hold a brief for the NAME given (it must be exactly one), else the
 # only project under REPOS_DIR with briefs; otherwise the projects are listed
 # and nothing starts. A first NAME that is a project's name, after a
-# directory that is no project, is taken as the project (`cs pokechamps`).
+# directory that is no project, is taken as the project (`cs myapp`).
 #
 # Which sessions: one per brief in notes/ (`next_agent_brief_<name>.md`).
 #   - A session with a conversation is resumed (`claude -r <id>`). Its id
@@ -153,7 +153,7 @@ elif [ -n "$DIR" ] && [ -d "$REPOS_DIR/$DIR" ]; then MAIN=$(main_of "$REPOS_DIR/
 elif [ -n "$DIR" ]; then echo "no project or directory '$DIR' (projects are directories under $REPOS_DIR)" >&2; exit 2
 fi
 if [ -z "$MAIN" ] && [ ${#names[@]} -gt 0 ] && [ -z "$FRESH$STOP" ] && [ -d "$REPOS_DIR/${names[0]}" ]; then
-  # `cs pokechamps` from outside a project: cs passes "." and then the name.
+  # `cs myapp` from outside a project: cs passes "." and then the name.
   MAIN=$(main_of "$REPOS_DIR/${names[0]}") && names=("${names[@]:1}")
 fi
 if [ -z "$MAIN" ]; then
