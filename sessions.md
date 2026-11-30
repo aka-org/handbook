@@ -183,9 +183,11 @@ The driver's side (who starts and stops, the launcher's forms) is in
 
 - **A budget is soft.** At the budget, finish the step, commit, write the
   status file, record a `stop` event, then stop. Never stop mid-unit.
-- **Commits come at a unit's end**, not at every step: a branch is tidied
-  by area before its pull request. A stop from outside checks the worktrees
-  for uncommitted files first.
+- **Commit at every step that passes its checks**, a work-in-progress
+  commit on the branch; the branch is tidied by area before its pull
+  request. Every stop, whatever its cause (budget, the owner's word, a
+  wait), commits first, so nothing sits uncommitted in a worktree. A stop
+  from outside checks the worktrees for uncommitted files first.
 - **Every model call re-reads the whole context** (a call is each tool
   step), so a unit ends and the next starts fresh once the context is large:
   a hook adds a note at 120k tokens ("plan to finish this unit") and records
