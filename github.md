@@ -27,8 +27,8 @@ App below.
 - **Rulesets on `main`**: no force push, no deletion, changes through a pull
   request, on every public repository. A private one has no ruleset: GitHub's Free plan offers none for a
   private repository (the API answers 403). One is created on each when the
-  organisation moves to Team; until then `main` there is unprotected (the
-  app repository's backlog, "`main` has no branch protection"). The organisation and each
+  organisation moves to Team; until then `main` there is unprotected and the
+  owner reviews every pull request. The organisation and each
   repository were set up by the steps under "A new repository".
 - **Dependabot**: security updates on, through the organisation's code
   security configuration (`aka-org-org-config-1`, applied to every new
