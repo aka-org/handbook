@@ -1,8 +1,24 @@
 {
   "lists": {
-    "path": ["ops/", "tools/"],
-    "repo": ["~/repos/demo*"],
-    "edit_path": ["src/**", "ops/**"],
-    "slot_job": ["research/page_check.sh"]
+    "path": [
+      "ops/",
+      "tools/"
+    ],
+    "repo": [
+      "~/repos/demo*"
+    ],
+    "edit_path": [
+      "src/**",
+      "ops/**"
+    ],
+    "slot_job": [
+      "research/page_check.sh"
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(~/store/devenv/start.sh restart api)",
+      "Bash(~/store/devenv/start.sh restart web)"
+    ]
   }
 }

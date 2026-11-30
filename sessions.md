@@ -210,7 +210,10 @@ The driver's side (who starts and stops, the launcher's forms) is in
   once its pull request is done): a session with a background task makes
   Claude Code ask "exit anyway?", and the launcher's `--stop` then refuses.
   A server the owner reviews runs in its own tmux window (the project's
-  devenv), never as a session's child.
+  devenv), never as a session's child. A session restarts such a server
+  with the devenv's own restart command (a project's `start.sh restart api`:
+  it stops only the pid its pid file names and starts it again with the
+  same log), never `kill` plus keystrokes into the owner's window.
 - **Resume a stopped session only within about an hour of its stop, and
   for the same unit.** Otherwise start it fresh. A resumed session after
   the cache has expired re-reads its whole conversation as fresh input.
