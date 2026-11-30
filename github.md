@@ -25,9 +25,8 @@ App below.
   repository. Stacked pull requests don't survive a rebase merge: each pull
   request starts from `main`.
 - **Rulesets on `main`**: no force push, no deletion, changes through a pull
-  request, on every public repository. The private ones (`pokechamps`,
-  `handbook`) have no ruleset: GitHub's Free plan offers none for a private
-  repository (the API answers 403). One is created on each when the
+  request, on every public repository. A private one has no ruleset: GitHub's Free plan offers none for a
+  private repository (the API answers 403). One is created on each when the
   organisation moves to Team; until then `main` there is unprotected (the
   app repository's backlog, "`main` has no branch protection"). The organisation and each
   repository were set up by the steps under "A new repository".
@@ -39,8 +38,8 @@ App below.
   creators' and `terraform-linters/setup-tflint`; every repository
   inherits the list.
 - **The repositories**: `gcp-infra`, the `terraform-google-*` modules
-  (public); `pokechamps` (the app) and `handbook` (the shared working
-  practice every session loads, `~/.claude/CLAUDE.md`), private.
+  and `handbook` (the shared working practice every session loads,
+  `~/.claude/CLAUDE.md`), public; the application repositories are private.
 
 ## A new repository
 

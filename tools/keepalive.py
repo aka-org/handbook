@@ -5,7 +5,7 @@ A session's cache lasts an hour; a call after more than an hour re-writes the
 whole context (about 2 x its size) where a warm call re-reads it (0.1 x).
 While a session sits idle at its prompt, one short call every ~50 minutes is
 cheaper than the cold call that would follow, up to about 9 wakes (measured:
-notes/proposal_context.md of pokechamps). So this tool types one short prompt
+a measurement note in the application's repository). So this tool types one short prompt
 into the idle session's tmux window, under guards.
 
 usage (hooks, from roles/driver.json; stdin is the hook's JSON):

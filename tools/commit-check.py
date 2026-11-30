@@ -44,7 +44,7 @@ check is skipped.
 
 Input (stdin): the hook's JSON, `tool_name`, `tool_input.command`, `cwd`.
 Each block message says what is wrong, how to fix it and where the rule is
-written. A repository's own checks (pokechamps' `.claude/hooks/precommit.py`)
+written. A repository's own checks (a project's `.claude/hooks/precommit.py`)
 run beside this one and cover only what is that project's.
 """
 import json

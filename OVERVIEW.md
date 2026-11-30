@@ -371,7 +371,7 @@ Checklist; the first group is the repository's, the second the machine's.
       shell function, the store served.
 - [ ] The repository's timers for its scheduled checks.
 
-**Not adopted, with the measured reason** (pokechamps
+**Not adopted, with the measured reason** (the application's
 `notes/proposal_context.md`): role or area splits (sync, web, api, simulator,
 jobs): the start is the same for every area, 0 tokens saved; a
 subdirectory `CLAUDE.md`: the project file is 0.7k tokens; path rules: they
