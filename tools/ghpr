@@ -11,7 +11,9 @@ open. It refuses to push the default branch, never force-pushes, never
 merges and never tags: merging stays with the reviewer. `checks` lists the
 check runs of the branch's newest commit.
 
-The push uses an SSH key (GHPR_SSH_KEY, default ~/.ssh/homelab). The pull
+The push uses the SSH key named by GHPR_SSH_KEY, else by SSH_KEY in
+~/.config/aka-org/config.env (or $AKA_CONFIG); with neither, ssh uses its own
+configuration (~/.ssh/config). The pull
 request is opened by a GitHub App, so its author is the App and the
 repository's owner can review and approve it. The App's settings are read
 from ~/.config/aka-org/github-app.env (or the file named by GHPR_CONFIG),
@@ -123,15 +125,27 @@ def branches(repo, repo_slug, token):
     return branch, default
 
 
+def ssh_key():
+    """The push key: GHPR_SSH_KEY, else SSH_KEY in config.env, else none."""
+    if os.environ.get("GHPR_SSH_KEY"):
+        return os.path.expanduser(os.environ["GHPR_SSH_KEY"])
+    path = os.environ.get("AKA_CONFIG", os.path.expanduser("~/.config/aka-org/config.env"))
+    if os.path.exists(path):
+        for line in open(path):
+            if line.startswith("SSH_KEY="):
+                return os.path.expanduser(line.partition("=")[2].strip().replace("$HOME", "~", 1)) or None
+    return None
+
+
 def open_pr(args):
     repo_slug = slug(args.repo)
     token = installation_token(repo_slug)
     branch, default = branches(args.repo, repo_slug, token)
     if git(args.repo, "status", "--porcelain", "--untracked-files=no"):
         sys.exit("uncommitted changes to tracked files: commit them first")
-    key = os.path.expanduser(os.environ.get("GHPR_SSH_KEY", "~/.ssh/homelab"))
-    subprocess.run(["git", "-C", args.repo, "push", "-u", "origin", branch], check=True,
-                   env={**os.environ, "GIT_SSH_COMMAND": f"ssh -i {key} -o IdentitiesOnly=yes"})
+    key = ssh_key()
+    env = {**os.environ, "GIT_SSH_COMMAND": f"ssh -i {key} -o IdentitiesOnly=yes"} if key else os.environ
+    subprocess.run(["git", "-C", args.repo, "push", "-u", "origin", branch], check=True, env=env)
     owner = repo_slug.split("/")[0]
     existing = call("GET", f"/repos/{repo_slug}/pulls?head={owner}:{branch}&state=open", token)
     if existing:

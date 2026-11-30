@@ -1,7 +1,7 @@
 # Sourced by the handbook's tools: loads the workstation settings.
 #
 # Sets REPOS_DIR, HANDBOOK_DIR, PUSH_TOOL, STORE_DIR, STORE_PORT,
-# NOTES_ARCHIVE_DIR, STATE_DIR and MAX_SESSIONS (config.example.env
+# NOTES_ARCHIVE_DIR, STATE_DIR, MAX_SESSIONS and SSH_KEY (config.example.env
 # describes each). NOTES_ARCHIVE_DIR is derived when not set:
 # <STORE_DIR>/<project>/archive, <project> being $PROJECT (the caller sets it,
 # as sessions.sh does; a session archiving notes sets it to its project's
@@ -23,11 +23,12 @@ _cfg_default() {
     NOTES_ARCHIVE_DIR) echo "$STORE_DIR/${PROJECT:-PROJECT}/archive" ;;
     STATE_DIR) echo "$HOME/.local/state" ;;
     MAX_SESSIONS) echo 2 ;;
+    SSH_KEY) echo "$HOME/.ssh/id_ed25519" ;;
   esac
 }
 
 _cfg_file=${AKA_CONFIG:-$HOME/.config/aka-org/config.env}
-for _k in REPOS_DIR HANDBOOK_DIR PUSH_TOOL STORE_DIR STORE_PORT NOTES_ARCHIVE_DIR STATE_DIR MAX_SESSIONS; do
+for _k in REPOS_DIR HANDBOOK_DIR PUSH_TOOL STORE_DIR STORE_PORT NOTES_ARCHIVE_DIR STATE_DIR MAX_SESSIONS SSH_KEY; do
   [ -z "${!_k:-}" ] || continue   # a value already in the environment wins
   _v=""
   if [ -r "$_cfg_file" ]; then

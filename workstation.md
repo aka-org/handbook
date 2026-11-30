@@ -27,8 +27,8 @@ only one project needs (its token, its timers) is a row of that project's
 <!-- workstation:start -->
 | Path | What | Owner | Mode | Check | Recreated by |
 |---|---|---|---|---|---|
-| `~/.ssh/homelab` | the GitHub SSH key | tool | 600 | private | `ssh-keygen -t ed25519 -f ~/.ssh/homelab`; add the `.pub` on GitHub (Settings, SSH keys); remove the old key |
-| `~/.ssh/config` | names that key for `github.com` (`IdentityFile ~/.ssh/homelab`, `IdentitiesOnly yes`) | tool | 600 | ssh-github | write the `Host github.com` block |
+| `{SSH_KEY}` | the GitHub SSH key (`SSH_KEY` in `config.env`) | tool | 600 | private | `ssh-keygen -t ed25519 -f <the key's path>`; add the `.pub` on GitHub (Settings, SSH keys); remove the old key |
+| `~/.ssh/config` | names that key for `github.com` (`IdentityFile` the same key, `IdentitiesOnly yes`) | tool | 600 | ssh-github | write the `Host github.com` block |
 | `~/.config/aka-org/github-app.env` | `tools/ghpr`'s App id, key path, reviewers | us | 600 | private | `github.md`, "The automation App" |
 | `~/.config/aka-org/github-app.pem` | the GitHub App's private key | us | 600 | private | a new key on the App's settings page; revoke the old one |
 | `~/.config/aka-org/config.env` | the workstation settings the handbook's tools read (`config.example.env`) | us | 600 | private | copy `config.example.env`, edit the paths |
