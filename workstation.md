@@ -14,7 +14,8 @@ No value is written here or anywhere in a repository.
   `ssh-github` the SSH config names the key for github.com; `shared`
   `claude-settings.sh` reports no difference; `grep:TEXT` the file contains
   TEXT; `contexts:A,B` those kube contexts exist; `timers:GLOB:N` at least N
-  matching user timers; and, with the network, `gh`, `gcloud` and
+  matching user timers; `claude-login:N` `claude auth status`'s
+  `loginExpiresAt` is more than N days away; and, with the network, `gh`, `gcloud` and
   `cloudflare` (the token is accepted).
 
 The table is the machine-readable list of what every project needs: one row
@@ -37,6 +38,7 @@ only one project needs (its token, its timers) is a row of that project's
 | `~/.kube/config` | the kube contexts `minikube` and the project's production one | tool | 600 | contexts:minikube | `minikube start`; the project's `gcloud container clusters get-credentials` line (its development doc) |
 | `~/.claude/settings.json` | the shared Claude Code settings (status line, hooks, auto mode) | tool | - | shared | `tools/claude-settings.sh --apply` |
 | `~/.claude/CLAUDE.md` | imports the handbook for every session | tool | - | grep:handbook/CLAUDE.md | one line: `@~/repos/handbook/CLAUDE.md` |
+| `~/.claude/.credentials.json` | the Claude sign-in that unattended `claude -p` runs (the scheduled checks) use; it ends on a fixed date whatever its renewals | tool | 600 | claude-login:7 | `claude auth login` (or `claude setup-token` for unattended jobs) |
 | `~/.tmux.conf` | draws a waiting window white on red | us | - | grep:m:!* | the lines in the handbook's `sessions-driver.md` ("Who is waiting") |
 | `~/.bashrc` | the `cs` function that runs the launcher | us | - | grep:cs() | the line below (the project's development doc points here) |
 | `~/claudestore` | the store of reading files and notes archives, one folder per project (`STORE_DIR`) | us | - | present | `mkdir ~/claudestore`; `tools/store-move.sh PROJECT --apply` copies the older locations in |

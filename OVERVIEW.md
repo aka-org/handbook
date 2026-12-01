@@ -200,7 +200,8 @@ the push tool) is read by our scripts and is not a Claude Code layer.
 | `tools/pr-watch.sh` | wait on a pull request with no turn spent; one line and exit when it merges, closes, conflicts, or a check turns red or all green; 8-hour cap |
 | `tools/worktrees.sh` | a repository's worktrees: dirty, unshipped, PR, which session names them; `--apply` removes the finished ones |
 | `tools/render-review.sh`, `store-server.sh` | render a review for reading; serve the store |
-| `tools/workstation-check.sh` | verify the files and tools the setup needs (`workstation.md` lists each, with its owner, mode and how to recreate it) |
+| `tools/workstation-check.sh` | verify the files and tools the setup needs (`workstation.md` lists each, with its owner, mode and how to recreate it; `claude-login:N` fails when the Claude sign-in ends within N days) |
+| `tools/digest.sh` | what changed in a project since a time: workstation rows not ok, checks that logged a problem, open pull requests with CI, the project's own lines (`DIGEST_*` in its `ops/project.env`) |
 | a repository's `ops/` | operational scripts: read-only unless given `--apply`, safe to run twice; `research/` holds measurement tools apart |
 
 ## Skills
