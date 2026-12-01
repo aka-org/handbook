@@ -65,6 +65,14 @@ while IFS='|' read -r _ path what owner mode check how _; do
     timers:*) g=${check#timers:}; n=${g##*:}; g=${g%:*}
       c=$(systemctl --user list-timers "${g%.timer}*" --no-legend 2>/dev/null | grep -c .)
       [ "$c" -ge "$n" ] && ok=true || { ok=false; msg="$c of $n timers active"; } ;;
+    claude-login:*)
+      # The login's end date (`claude auth status`, local); inside N days is a
+      # FAIL, not the warn a tool's file gets: unattended `claude -p` runs stop at it.
+      end=$(claude auth status 2>/dev/null | jq -r '.loginExpiresAt // empty' 2>/dev/null)
+      left=$(( ( $(date -d "${end:-1970-01-01}" +%s) - $(date +%s) ) / 86400 ))
+      if [ -z "$end" ]; then ok=false; msg="claude auth status gave no loginExpiresAt"
+      elif [ "$left" -le "${check#claude-login:}" ]; then bad FAIL "$path: the Claude sign-in ends $end (in $left days)" "$how"; continue
+      else ok=true; fi ;;
     gh|gcloud|cloudflare)
       if $OFFLINE; then say skip "$path ($check: offline)"; continue; fi
       case "$check" in
