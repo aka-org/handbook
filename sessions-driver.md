@@ -172,9 +172,35 @@ requests open over a day, a closed session's worktree left, the heavy slot
 held over two hours, the newest line of the local scheduled-checks log (no
 production call); with nothing new, "nothing changed; reply ok". The
 driver answers a `[tick]` in one line, or acts on an item. Each wake adds
-under 200 tokens to the context. Other roles have no keep-alive: a session
-waiting on a question dialog cannot be woken (the wake is queued behind the
-dialog), and a session over its unit is restarted fresh, not kept warm.
+under 200 tokens to the context.
+
+**Who is kept warm** (owner, 2 Dec: a session is kept warm only while
+something is due to wake it soon). A wake of a cold session costs one cache
+re-write, about 2 x its context; a tick costs a cache read, about 0.1 x, so
+keeping warm pays when the next real request comes within about 20 ticks, and
+the cap of 6 keeps the loss small when it never comes.
+- The driver: warm while the owner works, as above.
+- A worker or `ops` (their Stop and UserPromptSubmit hooks run the same
+  `keepalive.py`): ticks only while it **has a background watch running**
+  and has been idle 50 minutes, so a long wait is one watch and one request
+  when the thing ends, with a tick per 50 minutes meanwhile so the wake pays
+  no re-write. A poll without a watch logs `no-watch` and types nothing.
+  "Has a background watch" is read from the process tree: the session's
+  `claude` process (its pid is in `claude agents --json`) has a direct child
+  `bash -c source ~/.claude/shell-snapshots/snapshot-bash-...` for each
+  Bash-tool command still running. Measured 3 Dec on the live driver (a
+  `state.sh watch` armed, child running 2078 s) against a session with none
+  (only its current command, which exists only mid-turn: a wake is typed
+  only after the turn ends, so then every such child is background).
+- A session waiting on the owner, or finished: no ticks; it costs nothing
+  until the owner answers. A session waiting on a question dialog cannot be
+  woken anyway (the wake is queued behind the dialog); a session over its
+  unit is restarted fresh, not kept warm.
+- **The flag**: the status file's `Waits on:` line (template) names what the
+  session waits for. When it says a job, CI, a build or a deploy and the
+  session's `claude` process has no background command, the tick prints
+  `no watch: <name> waits on ...` once: nothing would wake that session when
+  the thing ends.
 
 ## Who is waiting
 
