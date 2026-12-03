@@ -36,12 +36,29 @@ the window (the tmux window is not the current one of an attached client with
 input in the last 5 minutes, and the pane's prompt line holds no typed text; a dim suggestion is not typed text). A failed
 guard skips the wake; the timer tries again 5 minutes later.
 
+Who is kept warm: the driver whenever the guards pass; any other session
+(worker, ops) only while it has a background watch running (`has_watch`).
+A session that waits on the owner, or is finished, gets no ticks: it costs
+nothing until the owner answers (one cache re-write then). The guard shows
+in the log as `no-watch`.
+
+"Has a background watch" is read from the process tree, measured on the
+live driver (a `state.sh watch` armed) and on a session with none: the
+`claude` process (its pid is in `claude agents --json`) has, as a direct
+child, one `bash -c source ~/.claude/shell-snapshots/snapshot-bash-...`
+process per Bash-tool command still running. Mid-turn that is the command in
+hand; once the turn is over (the only time a wake is typed) every such child
+is a background command. The driver's watch child had run 2078 s; a session
+with no background task has only its current command. The pane footer's
+"N shell still running" says the same but is a drawn string; the process
+tree is not.
+
 The prompt is `[tick] ` and the output of tools/driver-tick.py for the
 project (at most five lines of what changed), or "nothing changed; reply ok".
 State: <STATE_DIR>/<project>/keepalive/<session id>.{pid,ticks,log}; the log
 has one line per poll: `wake`, or `skip` and the guards that failed
 (`active`, `night`, `max-wakes`, `context`, `not-idle(<status>)`,
-`owner-at-window`).
+`owner-at-window`, `no-watch`).
 """
 import json, os, re, subprocess, sys, time
 from datetime import datetime
@@ -131,6 +148,46 @@ def owner_at_window(pane: str, now: float) -> bool:
     return False
 
 
+def agent_entries() -> list[dict] | None:
+    """`claude agents --json` as a list, None when the command fails."""
+    try:
+        return json.loads(subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=30).stdout)
+    except (ValueError, subprocess.SubprocessError, OSError):
+        return None
+
+
+def watch_children(pid: int) -> list[str]:
+    """The command lines of `pid`'s direct children that are Bash-tool
+    commands (each runs as `bash -c source .../shell-snapshots/snapshot-bash-...`)."""
+    try:
+        ps = subprocess.run(["ps", "-eo", "pid,ppid,args"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    out = []
+    for line in ps.splitlines()[1:]:
+        f = line.split(None, 2)
+        if len(f) == 3 and f[1] == str(pid) and "shell-snapshots/snapshot-bash" in f[2]:
+            out.append(f[2])
+    return out
+
+
+def has_watch(entry: dict) -> bool:
+    """True when the session (an entry of `claude agents --json`) has a Bash-tool
+    command still running as a child of its claude process."""
+    return bool(entry.get("pid")) and bool(watch_children(int(entry["pid"])))
+
+
+def warm_allowed(session_id: str) -> bool:
+    """The driver is kept warm by the other guards; any other session only
+    while it has a background watch. An unreadable list or an absent session
+    allows nothing."""
+    agents = agent_entries()
+    for a in agents or []:
+        if a.get("sessionId") == session_id:
+            return a.get("name") == "driver" or has_watch(a)
+    return False
+
+
 def agent_status(session_id: str) -> str:
     """The session's status in `claude agents --json` ("idle", "busy", ...),
     "absent" when the list does not name it, "unreadable" when the command fails."""
@@ -183,6 +240,8 @@ def blockers(session_id: str, transcript: str, pane: str, ticks: int, now: float
         out.append(f"not-idle({agent_status(session_id)})")
     if owner_at_window(pane, now):
         out.append("owner-at-window")
+    if not out and not warm_allowed(session_id):
+        out.append("no-watch")
     return out
 
 

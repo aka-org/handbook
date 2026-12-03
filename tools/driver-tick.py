@@ -18,6 +18,10 @@ once:
              (`gh pr list`)
   worktree   a closed session's worktree left behind (waiting.py)
   slot       the heavy slot held for over two hours (state.sh slot who)
+  no watch   a session whose status file says `Waits on: <a job, CI, a
+             build or a deploy>` while its claude process has no background
+             task (keepalive.has_watch): nothing would wake it when the
+             thing ends, and its cache lapses unwatched
   checks     a new line of the local scheduled-checks log
              (<STATE_DIR>/<project>/checks.log); no production call is made
 
@@ -27,6 +31,9 @@ count). Reads the sources above; writes only that file.
 import json, os, re, subprocess, sys, time
 from datetime import datetime
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keepalive  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 FRESH_K = int(os.environ.get("FRESH_HANDOFF_K", "150"))
@@ -93,6 +100,18 @@ def main() -> None:
     if held and not old.get("slot"):
         lines.append(f"slot: {who}")
     new_state["slot"] = held
+
+    # a session that waits on a job or CI with no background task running
+    nowatch = set()
+    live = {a.get("name"): a for a in keepalive.agent_entries() or []}
+    for f in sorted((proj / "notes" / "status").glob("*.md")):
+        text = f.read_text(errors="replace")
+        m = re.search(r"^Waits on:\s*(.*)$", text, re.M)
+        if m and re.search(r"\b(job|ci|build|deploy|cronjob)\b", m.group(1), re.I) \
+                and f.stem in live and not keepalive.has_watch(live[f.stem]):
+            nowatch.add(f"{f.stem} waits on {m.group(1).strip()[:60]}")
+    lines += [f"no watch: {k}" for k in sorted(nowatch - set(old.get("nowatch", nowatch)))]
+    new_state["nowatch"] = sorted(nowatch)
 
     ck = st / "checks.log"
     last = ck.read_text().splitlines()[-1] if ck.exists() and ck.read_text().strip() else ""
