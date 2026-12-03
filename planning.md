@@ -42,6 +42,9 @@
   - list each procedure of the phase that ran more than twice and has no
     skill yet, as a candidate (the backlog or the next brief);
   - read the project's memory index for memories to move into docs.
+  - read `notes/lessons_inbox.md` (the sessions' lessons, sessions.md's
+    handoff checklist) with the owner, if the weekly review has not: each
+    line is adopted (with where), watched or dropped.
 - **The next brief**: written out in the final reply, ready to paste, and
   saved in the notes directory. It gives the current state: what landed,
   the budget, the operational lessons, and the open questions the next
