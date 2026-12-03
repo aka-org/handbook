@@ -16,9 +16,14 @@ usage (hooks, from roles/driver.json; stdin is the hook's JSON):
                          (the tool's own) does not
   keepalive.py run SESSION_ID TRANSCRIPT PANE   the timer (not run by hand)
 
-The timer polls the transcript's modification time every 5 minutes, so the 50
-minutes count from the session's last activity of any kind (an owner prompt, a
-tool call, an event that woke it), not from the timer's start. It wakes only
+The timer polls every 5 minutes, and the 50 minutes count from the session's
+last API request (the transcript's newest `assistant` record with usage, or
+`api-request` record, by its own timestamp), not from the file's modification
+time: Claude Code also appends records that are not requests (last-prompt,
+custom-title, mode, session-owner), and the prompt cache's hour runs from the
+last request. The timer ends when `claude agents --json` has not listed its
+session on two polls running (its claude process is gone), as well as with
+its session's window. It wakes only
 when ALL hold: at least WAKE_AFTER_MIN (50) minutes of inactivity; local time
 08:00-22:59; context under MAX_K (200) thousand tokens (read from the
 transcript's last answer; above it Claude Code compacts an idle conversation
@@ -29,8 +34,7 @@ and a background task running (a watch) counts as idle, as the agents list
 reports it busy then, and the pane footer tells the cases apart; and the owner is not at
 the window (the tmux window is not the current one of an attached client with
 input in the last 5 minutes, and the pane's prompt line holds no typed text; a dim suggestion is not typed text). A failed
-guard skips the wake; the timer tries again 5 minutes later. The timer ends
-with its session's window.
+guard skips the wake; the timer tries again 5 minutes later.
 
 The prompt is `[tick] ` and the output of tools/driver-tick.py for the
 project (at most five lines of what changed), or "nothing changed; reply ok".
@@ -76,6 +80,32 @@ def context_k(transcript: str) -> int:
             return (u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0)
                     + u.get("cache_read_input_tokens", 0)) // 1000
     return 0
+
+
+def last_request(transcript: str) -> float:
+    """When the session last made an API request, as a Unix time: the newest
+    `assistant` record carrying `message.usage` or `api-request` record, by its
+    `timestamp`. The file's modification time when none is found, which counts
+    non-request records (last-prompt, custom-title, mode...) as activity.
+    0.0 when the file is unreadable."""
+    try:
+        with open(transcript, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 400_000))
+            tail = f.read().decode("utf-8", "replace").splitlines()
+        for line in reversed(tail):
+            if '"timestamp"' not in line or not ('"usage"' in line or '"api-request"' in line):
+                continue
+            try:
+                d = json.loads(line)
+                stamp = d.get("timestamp")
+                if stamp and (d.get("type") == "api-request" or (d.get("type") == "assistant" and (d.get("message") or {}).get("usage"))):
+                    return datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
+            except (ValueError, AttributeError):
+                continue
+        return os.path.getmtime(transcript)
+    except OSError:
+        return 0.0
 
 
 def tmux(*args) -> str:
@@ -133,10 +163,10 @@ def session_idle(session_id: str, pane: str) -> bool:
 def blockers(session_id: str, transcript: str, pane: str, ticks: int, now: float) -> list[str]:
     """The guards that stop a wake now, each as a short name (empty: due).
     Cheap guards first; the `claude agents` and tmux reads only when the rest pass."""
-    try:
-        idle_min = (now - os.path.getmtime(transcript)) / 60
-    except OSError:
+    last = last_request(transcript)
+    if not last:
         return ["no-transcript"]
+    idle_min = (now - last) / 60
     out = []
     if idle_min < WAKE_AFTER_MIN:
         out.append(f"active({idle_min:.0f}min<{WAKE_AFTER_MIN})")
@@ -176,8 +206,13 @@ def log(d: Path, session_id: str, line: str) -> None:
 
 def run(session_id: str, transcript: str, pane: str) -> None:
     d = state_dir()
+    missing = 0     # polls running with the session absent from `claude agents`
     while tmux("display-message", "-p", "-t", pane, "#{pane_id}").strip() == pane and os.path.exists(transcript):
         time.sleep(POLL_S)
+        missing = missing + 1 if agent_status(session_id) == "absent" else 0
+        if missing >= 2:
+            log(d, session_id, "exit: the session's claude process is gone")
+            break
         tf = d / f"{session_id}.ticks"
         ticks = int(tf.read_text() or 0) if tf.exists() else 0
         why = blockers(session_id, transcript, pane, ticks, time.time())
