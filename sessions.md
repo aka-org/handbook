@@ -73,7 +73,18 @@ one) all carry the same name.
    seeing it, and a pull request is too late. The pull request itself opens
    only when every unit that ships together is done and the owner has OK'd
    the whole of it running locally (git.md, "One session, one branch").
-6. **Design talk happens in your window**, with the owner. The driver
+6. **Fewer requests for the same work.** Every request re-reads the whole
+   context, so: reads that don't depend on each other (several files,
+   greps, `gh pr view`s) go in one request, as parallel tool calls or one
+   compound command; and a wait on a job, a build or CI is one background
+   watch that ends when the thing does (`pr-watch.sh`, an open-ended
+   until-loop on the job's status), never repeated checks. Measured 30 Nov -
+   2 Dec (2,216 requests): 965 were a single read-only call and 218 runs of
+   two or more such calls followed each other, at most 21% of the requests
+   if all merged (the real saving is lower, since some reads depend on the
+   one before); 104 (5%) were polls. R1's wait on a 141-minute job took 48
+   requests of repeated checks.
+7. **Design talk happens in your window**, with the owner. The driver
    doesn't relay design.
 
 ## The merge watch
@@ -197,6 +208,17 @@ The driver's side (who starts and stops, the launcher's forms) is in
   status file under 6 KB with history to the proposals or the archive, record
   `state.sh event handoff <what is done, what is next>`, end your turn";
   `state.sh event handoff` warns when the file is still over 6 KB).
+  **The rule, concrete:** at a unit boundary, restart fresh when the
+  context is 120k or more and a whole unit follows; for a short tail (a
+  merge, a deploy watch, a fix of a few steps) go on. 150k is the hard
+  stop. It rests on one project's transcripts, 23 Nov - 2 Dec
+  (relative cost, Opus prices): a request costs 11k at 50-75k of
+  context, 16k at 100-125k, 21k at 150-175k and 32k from 200k; a fresh start
+  ends its first 40 requests at 60-85k; so a restart pays back after about
+  50 requests at 120k and 30 at 150k, and a unit runs 80-150 requests. The
+  days before the 150k rule spent 46-96% of their cost at 150k or more;
+  after it, 0-11%. A restart does not count the work lost at a handoff or
+  the answer quality at large contexts.
   Never forced, never mid-step. The driver's watch restarts the session
   fresh (`--stop`, then `--detach --fresh`); with no driver the window is
   marked and the owner runs `cs --fresh NAME`. A session never restarts
@@ -205,15 +227,32 @@ The driver's side (who starts and stops, the launcher's forms) is in
 - **A release is its own unit**, done by the session that built it, started
   fresh from its status file; `ops` only for a release that batches several
   sessions' pull requests or needs production writes a worker is denied.
-- **At a handoff or a stop, stop your own background tasks first** and name
-  them in the status file (a dev server, a watch you started, `pr-watch.sh`
-  once its pull request is done): a session with a background task makes
-  Claude Code ask "exit anyway?", and the launcher's `--stop` then refuses.
-  A server the owner reviews runs in its own tmux window (the project's
-  devenv), never as a session's child. A session restarts such a server
-  with the devenv's own restart command (a project's `start.sh restart api`:
-  it stops only the pid its pid file names and starts it again with the
-  same log), never `kill` plus keystrokes into the owner's window.
+- **A session is ready to be restarted or stopped only when all of these
+  hold**; the driver checks them before `--stop` or `--fresh`, and
+  `state.sh event handoff` checks what it can and refuses with the missing
+  item:
+  1. Work committed (no uncommitted files in its worktree), and pushed if a
+     pull request is open.
+  2. The status file written (`Updated` at or after the handoff), under 6 KB,
+     history archived.
+  3. Lessons for this stretch appended to `notes/lessons/<name>.md`: at most
+     five, only what cost something, each as what happened (with the time,
+     commit or file), its cost, its cause (rule missing, rule there but
+     missed, tool gap, brief or plan wrong, source changed under us, went
+     well) and the fix with the file it goes in. Never in the status file,
+     which is trimmed.
+  4. No background shell or task running: stop every watcher, poll, dev
+     server or job tail you started, and name any still needed in the
+     status file with how to restart it (a dev server, a watch,
+     `pr-watch.sh` once its pull request is done). A session with a
+     background task makes Claude Code ask "exit anyway?", and the
+     launcher's `--stop` then refuses. A server the owner reviews runs in
+     its own tmux window (the project's devenv), never as a session's
+     child; restart it with the devenv's own restart command (a project's
+     `start.sh restart api`: it stops only the pid its pid file names),
+     never `kill` plus keystrokes into the owner's window.
+  5. No measurement or job mid-run: wait for it, or record its name and how
+     to read its result for the next start.
 - **Resume a stopped session only within about an hour of its stop, and
   for the same unit.** Otherwise start it fresh. A resumed session after
   the cache has expired re-reads its whole conversation as fresh input.

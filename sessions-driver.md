@@ -24,7 +24,14 @@ nothing but the driver. A round:
    overview, not a relay: sessions order their own slot, claims and
    dependencies through the state; the driver drafts plans and briefs with
    the owner, decides the order and the start of sessions, watches usage,
-   and tells the owner what changed. **On its first turn** it arms its
+   and tells the owner what changed. It collects the lessons of each
+   session that is done, or weekly for one that runs on
+   (`notes/lessons/<name>.md`), into `notes/lessons_inbox.md` (one line
+   each: the session, the date, the cause); a lesson seen before counts up,
+   and the second time a "rule there but missed" shows it is proposed as a
+   tool. The owner reviews the inbox in one batch each Friday or at a phase
+   close, whichever is first: adopt (where), watch or drop. It restarts a
+   session only after sessions.md's handoff checklist holds. **On its first turn** it arms its
    watch: `~/repos/handbook/tools/state.sh watch` as a background Bash command
    (`run_in_background`, never a trailing `&`, which is untracked and a hook
    refuses; not a Monitor, whose 30-minute cap costs a turn per re-arm). It ends at the
