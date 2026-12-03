@@ -9,6 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import keepalive  # noqa: E402
+real_blockers = keepalive.blockers
 
 bad = 0
 
@@ -60,6 +61,8 @@ with tempfile.TemporaryDirectory() as tmp:
     os.utime(t, (now - 3600, now - 3600))
     keepalive.session_idle = lambda sid, pane: True
     keepalive.owner_at_window = lambda pane, n: False
+    real_warm = keepalive.warm_allowed
+    keepalive.warm_allowed = lambda sid: True
     hour_ok = keepalive.datetime.fromtimestamp(now).hour in keepalive.HOURS
     check("due when idle 60 min, small, idle, owner away (in hours)", keepalive.due("s", str(t), "%1", 0, now) == hour_ok)
     noon = time.mktime(time.strptime("2026-11-30 12:00", "%Y-%m-%d %H:%M"))
@@ -161,6 +164,40 @@ with tempfile.TemporaryDirectory() as tmp:
     check("the first tick reports no old event", tick() == "")
     (coord / "events.log").write_text("2026-11-30 10:00 EET a note old\n2026-11-30 11:00 EET b clash web vs a\n")
     check("a new event is reported once", "clash web vs a" in tick() and tick() == "")
+
+    # warm_allowed: the driver always, another session only with a watch
+    real_entries, real_children = keepalive.agent_entries, keepalive.watch_children
+    keepalive.warm_allowed = real_warm
+    for name, kids, want in (("driver", [], True), ("ops", ["bash -c source x/shell-snapshots/snapshot-bash-1.sh"], True), ("ops", [], False)):
+        keepalive.agent_entries = lambda n=name: [{"sessionId": "s", "name": n, "pid": 42}]
+        keepalive.watch_children = lambda pid, k=kids: k
+        check(f"warm_allowed: {name}, {len(kids)} background command(s) -> {want}", keepalive.warm_allowed("s") == want)
+    keepalive.agent_entries = lambda: None
+    check("warm_allowed: an unreadable agents list allows nothing", not keepalive.warm_allowed("s"))
+    keepalive.agent_entries, keepalive.watch_children = real_entries, real_children
+    keepalive.warm_allowed = lambda sid: False
+    transcript(t, 130); os.utime(t, (noon - 3600, noon - 3600))
+    keepalive.agent_status = lambda sid: "idle"
+    keepalive.last_request = lambda tr: noon - 3600
+    keepalive.blockers = real_blockers
+    check("a session without a watch is blocked as no-watch", keepalive.blockers("s", str(t), "%1", 0, noon) == ["no-watch"])
+
+    # driver-tick flags a session that waits on a job with no background task
+    keepalive.agent_entries = lambda: [{"name": "w", "pid": 42}]
+    keepalive.watch_children = lambda pid: []
+    import importlib.util, io, contextlib
+    spec = importlib.util.spec_from_file_location("driver_tick", HERE / "driver-tick.py")
+    dt = importlib.util.module_from_spec(spec); spec.loader.exec_module(dt)
+    os.environ["STATE_DIR"] = str(tmp / "st"); sys.argv = ["driver-tick.py", str(proj)]
+    def tick_in_process():
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            dt.main()
+        return buf.getvalue()
+    tick_in_process()                   # state from before the flag
+    (proj / "notes/status/w.md").write_text("# Status: w\n\nWaits on: the teams job, 141 min\n")
+    out = tick_in_process()
+    check("driver-tick flags a job wait with no watch, once", "no watch: w waits on the teams job" in out and "no watch" not in tick_in_process())
 
 print("failures:", bad)
 sys.exit(1 if bad else 0)

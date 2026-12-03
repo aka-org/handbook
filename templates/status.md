@@ -4,6 +4,8 @@
 Brief: next_agent_brief_<name>.md · worktree: <path> · branch: <name>
 Updated: <date time zone>   <!-- local time from `date '+%F %R %Z'`, never typed; a hook checks it on every edit -->
 
+Waits on: <nothing | the owner | a job, CI, a build or a deploy: name it>   <!-- the driver's tick flags `a job ...` when the session has no background watch running -->
+
 ## Done
 - <what, with the commit and the checks that passed on it; at a unit's end: `ctx <k>k at the end` (tools/usage.sh), which sizes the next brief's units>
 
