@@ -185,6 +185,7 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
   "Done when" in a brief means checked end to end.
 - **Waiting on the user**: each question stands on its own and names the
   file to read. Clear the section when the answer comes.
+- **Weekly practice figures**: `tools/practice-figures.py --project <main checkout> --since <Monday>` prints, per day and per session, the cost per request, the share of cost at 120k and 150k or more, full cache re-writes, tool calls per request, runs of read-only requests and polls (weights are an assumption, named in its docstring). The driver runs it for the Friday lessons review, before and after a change of practice.
 - **Usage**: at each stop, the line `tools/usage.sh --tokens --project <main checkout> <name>` prints, and the line `tools/usage.sh --tokens --flow --line --project <main checkout> <name>` prints (fresh-start cost, the context at each unit's end, handoff and stop, cold resumes, ticks, calls past the break-even line). The driver's weekly table is `usage.sh --tokens --flow --since <Monday>`; its closing lines state the rule it tests ([sessions-driver.md](sessions-driver.md), "When a unit's end should fall").
 
 ## Starting, stopping, resuming
