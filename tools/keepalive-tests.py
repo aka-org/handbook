@@ -87,6 +87,48 @@ with tempfile.TemporaryDirectory() as tmp:
     transcript(t, 210); os.utime(t, (noon - 3600, noon - 3600))
     check("not due over 200k", not keepalive.due("s", str(t), "%1", 0, noon))
 
+    # the idle clock counts from the last request, not the file's mtime
+    from datetime import datetime, timezone
+    req = datetime(2026, 11, 30, 11, 0, tzinfo=timezone.utc).timestamp()
+    stamp = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    r = tmp / "r.jsonl"
+    r.write_text("\n".join([
+        json.dumps({"type": "assistant", "timestamp": stamp(req - 60), "message": {"usage": {"input_tokens": 1}}}),
+        json.dumps({"type": "api-request", "timestamp": stamp(req)}),
+        json.dumps({"type": "last-prompt"}), json.dumps({"type": "custom-title", "timestamp": stamp(req + 3000)}),
+        json.dumps({"type": "mode"})]) + "\n")
+    os.utime(r, (req + 3500, req + 3500))
+    check("last_request: the newest request record, not later non-request records", keepalive.last_request(str(r)) == req)
+    check("last_request: an unreadable file is 0", keepalive.last_request(str(tmp / "none")) == 0.0)
+    keepalive.session_idle = lambda sid, pane: True
+    keepalive.owner_at_window = lambda pane, n: False
+    transcript(r, 100)  # a request record without a timestamp falls back to the mtime
+    os.utime(r, (noon - 3600, noon - 3600))
+    check("last_request: without a timestamp the mtime counts", keepalive.last_request(str(r)) == noon - 3600)
+    r.write_text(json.dumps({"type": "assistant", "timestamp": stamp(noon - 3600), "message": {"usage": {"cache_read_input_tokens": 100000}}}) + "\n"
+                 + json.dumps({"type": "last-prompt"}) + "\n")
+    os.utime(r, (noon - 60, noon - 60))   # a non-request record a minute ago
+    check("a wake is due 60 min after the last request though the file changed 1 min ago", keepalive.due("s", str(r), "%1", 0, noon))
+
+    # an orphan poller ends: its session absent from `claude agents` on two polls
+    keepalive.POLL_S = 0
+    os.environ["KEEPALIVE_DIR"] = str(tmp / "ka")
+    (tmp / "ka").mkdir()
+    (tmp / "ka" / "gone.pid").write_text("1")
+    keepalive.tmux = lambda *a: "%1\n"
+    for seq, want_polls in ((["absent", "absent"], 2), (["absent", "idle", "absent", "absent"], 4)):
+        calls = []
+        def agent_status(sid, seq=seq, calls=calls):
+            calls.append(1)
+            return seq[min(len(calls), len(seq)) - 1]
+        keepalive.agent_status = agent_status
+        keepalive.blockers = lambda *a: ["active(0min<50)"]
+        keepalive.run("gone", str(r), "%1")
+        check(f"the poller ends after two absent polls in a row ({'-'.join(seq)})", len(calls) == want_polls)
+    check("an ended poller removes its pid file", not (tmp / "ka" / "gone.pid").exists())
+    check("an ended poller logs why", "claude process is gone" in (tmp / "ka" / "gone.log").read_text())
+    keepalive.tmux = real_tmux
+
     # context-note: a note at 120k, another at 150k, none twice
     env = dict(os.environ, STATE_DIR=str(tmp / "st"), CLAUDE_PROJECT_DIR=str(tmp / "proj"))
     def note(k, *args):
