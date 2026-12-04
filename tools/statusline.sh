@@ -2,10 +2,9 @@
 # The status line of every Claude Code session (~/.claude/settings.json,
 # "statusLine"): one line under the prompt box,
 #
-#   S · Opus 5.5 · ctx 270k 27% · 5h 23% (resets 18:40) · week 61%
+#   S · Opus 5.5 · ctx 270k · 5h 23% (resets 18:40) · week 61%
 #
-# the session's name, the model, the context in tokens and as a share of the
-# window -- what every model call (each tool step, not only each prompt)
+# the session's name, the model, the context in tokens -- what every model call (each tool step, not only each prompt)
 # reads again. Once it reaches FRESH_CONTEXT_K thousand tokens (default 200,
 # about four times a fresh start's ~45k; sessions.md "Starting, stopping,
 # resuming") the session's tmux window turns yellow (tools/tmux-mark.sh
@@ -13,8 +12,11 @@
 # and the subscription's 5-hour and weekly usage with the 5-hour window's
 # reset time (local time). Claude Code passes the session's state as JSON
 # on stdin (`session_name`, `model.display_name`,
-# `context_window.used_percentage`, `rate_limits.five_hour` and
+# `context_window.current_usage`, `rate_limits.five_hour` and
 # `.seven_day` with `used_percentage` and `resets_at` in epoch seconds);
+# `context_window.used_percentage` is not shown: it does not match
+# `context_window_size` (measured: 79,258 tokens with a size of 1,000,000
+# read 20%, 60,664 read 15%, as if against ~400k), so the line counts tokens;
 # a field it hasn't filled yet (early in a session, before the first
 # answer) is left out of the line. The context figure is also left out
 # when it is 0 or `context_window.current_usage` is null: the figure comes
@@ -43,9 +45,8 @@ pct() { [ -n "$1" ] && printf '%.0f%%' "$1"; }
 parts=()
 name=$(get .session_name); [ -n "$name" ] && parts+=("$name")
 model=$(get .model.display_name); [ -n "$model" ] && parts+=("$model")
-ctx=$(get .context_window.used_percentage)
 have=$(get .context_window.current_usage)
-if [ -n "$ctx" ] && [ -n "$have" ] && [ "${ctx%.*}" != 0 ]; then
+if [ -n "$have" ]; then
   k=$(jq -r '.context_window.current_usage | ((.input_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0)) / 1000 | floor' <<<"$in" 2>/dev/null)
   if [ -n "$k" ] && [ "$k" -gt 0 ] 2>/dev/null; then
     # Over the figure: inside tmux the window's tab turns yellow (tools/tmux-mark.sh);
@@ -55,8 +56,8 @@ if [ -n "$ctx" ] && [ -n "$have" ] && [ "${ctx%.*}" != 0 ]; then
       mark=on; [ -n "${TMUX_PANE:-}" ] || hint=" fresh?"
     fi
     [ -n "${TMUX_PANE:-}" ] && "$(dirname "$0")/tmux-mark.sh" fresh $mark </dev/null >/dev/null 2>&1
-    parts+=("ctx ${k}k $(pct "$ctx")$hint")
-  else parts+=("ctx $(pct "$ctx")"); fi
+    parts+=("ctx ${k}k$hint")
+  fi
 fi
 five=$(get .rate_limits.five_hour.used_percentage)
 if [ -n "$five" ]; then
