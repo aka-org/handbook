@@ -15,8 +15,7 @@ three figures:
                          divided by the pull requests merged in the week
                          (`gh pr list --state merged`, by merge time)
   rework                 pull requests closed unmerged in the week, plus
-                         non-"Release" pull requests merged within 24 h
-                         after a "Release" pull request was merged
+                         follow-ups (below)
   owner-run commands     items under "Waiting on the user/owner" in the
                          status files whose "Updated:" time is in the week
                          that hold a backticked command. Only the status
@@ -58,7 +57,8 @@ def local_midnight(day: str) -> datetime:
 
 def transcripts(project: str) -> list:
     key = re.sub(r"[/.]", "-", os.path.abspath(project))
-    return sorted(glob.glob(os.path.expanduser(f"~/.claude/projects/{key}/*.jsonl")))
+    base = os.path.expanduser(f"~/.claude/projects/{key}")
+    return sorted(glob.glob(base + "/*.jsonl") + glob.glob(base + "-*/*.jsonl"))
 
 
 def tokens(project: str, since: datetime, until: datetime) -> float:
@@ -72,7 +72,7 @@ def tokens(project: str, since: datetime, until: datetime) -> float:
 
 def pull_requests(repo: str) -> list:
     out = subprocess.run(["gh", "pr", "list", "-R", repo, "--state", "all", "--limit", "500", "--json",
-                          "number,title,state,mergedAt,closedAt"], capture_output=True, text=True, check=True).stdout
+                          "number,title,state,mergedAt,closedAt,files"], capture_output=True, text=True, check=True).stdout
     import json
     return json.loads(out)
 
@@ -83,10 +83,13 @@ def when(text):
 
 def rework(prs: list, since: datetime, until: datetime):
     closed = [p for p in prs if p["state"] == "CLOSED" and not p["mergedAt"] and since <= when(p["closedAt"]) < until]
-    releases = [when(p["mergedAt"]) for p in prs if p["mergedAt"] and p["title"].startswith("Release")]
-    follow = [p for p in prs if p["mergedAt"] and not p["title"].startswith("Release") and since <= when(p["mergedAt"]) < until
-              and any(timedelta(0) < when(p["mergedAt"]) - r <= timedelta(hours=24) for r in releases)]
-    return closed, follow
+    rel = [(when(p["mergedAt"]), {f["path"] for f in p["files"]}) for p in prs
+           if p["mergedAt"] and p["title"].startswith("Release")]
+    near = [p for p in prs if p["mergedAt"] and not p["title"].startswith("Release") and since <= when(p["mergedAt"]) < until]
+    any_ = [p for p in near if any(timedelta(0) < when(p["mergedAt"]) - r <= timedelta(hours=24) for r, _ in rel)]
+    follow = [p for p in any_ if any(timedelta(0) < when(p["mergedAt"]) - r <= timedelta(hours=24)
+                                     and {f["path"] for f in p["files"]} & fs for r, fs in rel)]
+    return closed, follow, any_
 
 
 def owner_commands(dirs: list, since: datetime, until: datetime) -> list:
@@ -130,12 +133,12 @@ def main() -> int:
         until = since + timedelta(days=7)
         merged = [p for p in prs if p["mergedAt"] and since <= when(p["mergedAt"]) < until]
         tok = tokens(project, since, until)
-        closed, follow = rework(prs, since, until)
+        closed, follow, any_ = rework(prs, since, until)
         cmds = owner_commands(dirs, since, until)
         print(f"{name}: {since:%Y-%m-%d} to {(until - timedelta(days=1)):%Y-%m-%d}")
         print(f"  merged PRs: {len(merged)}; weighted tokens: {tok / 1e6:.1f}M"
               + (f"; per merged PR: {tok / len(merged) / 1e6:.2f}M" if merged else ""))
-        print(f"  rework: {len(closed)} closed unmerged, {len(follow)} non-Release merged within 24 h after a Release"
+        print(f"  rework: {len(closed)} closed unmerged, {len(follow)} follow-ups (same file as the Release, within 24 h; any PR within 24 h: {len(any_)})"
               f" (#{', #'.join(str(p['number']) for p in closed + follow) or '-'})")
         print(f"  owner-run commands: {len(cmds)} in {len({c[0] for c in cmds})} status files (a lower bound)")
     return 0
