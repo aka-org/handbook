@@ -34,9 +34,8 @@ beside it (the handbook checkout, `HANDBOOK_DIR`, by default
 - **Provenance.** When describing a data field, say whether it comes from
   an external source or is derived by our code. Check the producing code
   first. The project's `CLAUDE.md` names its sources.
-- **A full measurement checks the agreed design first**, item by item. A
-  partial run is a "rough probe" and never a verdict
-  ([measuring.md](measuring.md)).
+- **A full measurement checks the agreed design first**; a partial run is a
+  "rough probe", never a verdict ([measuring.md](measuring.md)).
 
 ## Working
 
@@ -55,8 +54,7 @@ beside it (the handbook checkout, `HANDBOOK_DIR`, by default
 - **Comments and docstrings** are written for a reader with no memory of
   the repository. They carry no history and no session or date markers
   ([writing.md](writing.md)).
-- **The backlog**: check it before starting and after each verified
-  unit. Quote the item. Remove done items. Name partial closure
+- **The backlog**: check it before starting and after each verified unit
   ([planning.md](planning.md)).
 - **Heavy local jobs one at a time**, after `free -h`. Parallel heavy
   jobs have crashed the workstation.
@@ -90,20 +88,9 @@ beside it (the handbook checkout, `HANDBOOK_DIR`, by default
   `date '+%F %R %Z'`, never typed. A status file's time is checked by a
   hook. A usage figure is read from `tools/usage.sh` in the same turn,
   never estimated or carried from an earlier reading.
-- **A session started from a brief records its state, not messages**
-  ([sessions.md](sessions.md), "Recording state"): its status file after
-  each step, an event line in the shared log (`tools/state.sh event`) for a
-  merge, a release, a stop, a blocked command or a clash, and the heavy-job
-  slot (`tools/state.sh slot run heavy -- <job>`). It asks the owner
-  directly in its window. Every message to another session is a model turn
-  that re-reads that session's whole context.
+- **A session started from a brief records its state, not messages**: a
+  status file, event lines, the heavy-job slot ([sessions.md](sessions.md),
+  "Recording state"). It asks the owner directly in its window.
 - **"Done"** names the commit and the checks that passed on it. "Done
   when" means checked end to end.
-- **Plans**: in plan mode, narrate the plan (phases, decisions, reasons)
-  before asking for approval.
-- **Review material**: Markdown in the project's notes plus a rendered
-  copy, opened (`tools/render-review.sh`). Data shown "somewhere" goes in
-  a local file, not a published page.
-- **Memories** hold the owner's preferences and facts about them and the
-  machine. A rule goes into the handbook or a project doc instead
-  ([planning.md](planning.md)).
+- **Plans, review material, memories**: [planning.md](planning.md).
