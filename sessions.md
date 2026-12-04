@@ -98,7 +98,8 @@ and exits, and the session acts on the line's kind:
 - **`merged`**: bring the repository's main checkout up to date (`git -C
   <main checkout> pull --ff-only`, only when it is clean and on `main`: the
   handbook's is what every session imports and every hook runs, a project's
-  is what its tools read), clean up (`tools/cleanup.sh`), record a `pr-merged` event, and stop as the brief says.
+  is what its tools read), clean up (`tools/cleanup.sh`) and stop as the
+  brief says. The watch has already recorded the `pr-merged` event.
 - **`conflict`**: rebase on `origin/main`, run the checks, push with
   `--force-with-lease`, record a `clash` event naming the commit that
   collided, and start the watch again.
@@ -124,11 +125,48 @@ wakes no one). A hook in every role (`tools/bg-check.py`) refuses
 `pr-watch.sh` and `state.sh watch` / `wait` ending in `&`; the same holds for
 every wait command in this page.
 
+The watch is started by hooks, not memory. `tools/pr-guard.py`, in every
+role, does three things:
+
+- **After a pull request opens** (a Bash command that ran `ghpr open` or `gh
+  pr create` and printed its URL), it adds the exact `pr-watch.sh -R ...`
+  command to start.
+- **At a stop**, it refuses once while one of the session's open pull
+  requests has no `pr-watch.sh` running under the session's `claude`
+  process. It names the pull request and the command.
+- **At a start** (a fresh start or a resume), it lists the session's open
+  pull requests that have no watch, with the command for each. A restart
+  ends every background command, so this is how the watches come back.
+
+"The session's open pull requests" are the open pull requests of its
+worktrees' branches. The worktrees are the ones its status file's opening
+lines name, plus every `<repo>-<name>` beside the main checkouts.
+`ghpr` cannot start the watch itself: a watch wakes only the session that
+started it.
+
 **`/steward`**, Claude Code's own watch (CI failures, conflicts and review
 comments, up to seven days, a turn for each), starts only from a line the
 owner types: a session cannot start it. The owner types it in a session's
 window instead of the session's own watch when a pull request will take
-review comments over days; the session then runs no `pr-watch.sh` of its own.
+review comments over days. The session then runs no `pr-watch.sh` of its
+own, and names the pull request on its `Waits on:` line (`/steward watches
+#<n>`), so the stop guard lets it go.
+
+## Who owns a pull request
+
+- **The session that opens a pull request owns it until it merges.** It
+  starts the watch at once and keeps it running while it starts its next
+  unit. The watch costs no turn, and its line wakes the session between
+  steps.
+- **At a restart** (a handoff, a budget stop), the status file's `Waits
+  on:` line names each open pull request and its watch command:
+  `Waits on: the merge of handbook #31 (~/repos/handbook/tools/pr-watch.sh
+  -R aka-org/handbook 31)`. Naming it there lets the stop guard pass. The
+  start hook reminds the next run to start the watch again.
+- **A session closing for good hands its open pull requests to `ops`,**
+  by name. Its `Waits on:` line says `#<n> handed to ops`, and the driver's
+  next brief for `ops` carries the watch command. Until then, the watch's
+  `pr-merged` and `ci-red` events reach the driver through `state.sh watch`.
 
 ## Recording state
 
@@ -143,8 +181,9 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
 - **The owner**: ask directly in your window (AskUserQuestion marks the
   tmux window `!`); design talk happens there. A question stays open until
   answered, unless the owner set `askUserQuestionTimeout`.
-- **The event log**: `state.sh event KIND detail` for `pr-merged` (after the
-  merge watch and the cleanup), `release-out`, `stop` (also drops your
+- **The event log**: `state.sh event KIND detail` for `pr-merged` and
+  `ci-red` (written by `pr-watch.sh` itself when the pull request merges or
+  a check fails), `release-out`, `stop` (also drops your
   claims), `handoff` and `near-handoff` (see "Starting, stopping, resuming"), `blocked-command` (command and reason; an auto-mode refusal
   has no prompt, so nobody else sees it) and `clash`. One line each, read
   with `state.sh tail`.
@@ -244,8 +283,8 @@ The driver's side (who starts and stops, the launcher's forms) is in
      which is trimmed.
   4. No background shell or task running: stop every watcher, poll, dev
      server or job tail you started, and name any still needed in the
-     status file with how to restart it (a dev server, a watch,
-     `pr-watch.sh` once its pull request is done). A session with a
+     status file with how to restart it (a dev server; a `pr-watch.sh`
+     goes on the `Waits on:` line, "Who owns a pull request"). A session with a
      background task makes Claude Code ask "exit anyway?", and the
      launcher's `--stop` then refuses. A server the owner reviews runs in
      its own tmux window (the project's devenv), never as a session's
