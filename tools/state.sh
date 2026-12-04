@@ -9,8 +9,11 @@
 #                                       script must match origin/main
 #   slot who [NAME]                     who holds the slot (NAME default heavy)
 #   event KIND [DETAIL...]              append a line to the event log; KIND is
-#                                       pr-merged, release-out, blocked-command,
-#                                       stop, clash, handoff, near-handoff or note
+#                                       pr-merged, ci-red, release-out,
+#                                       blocked-command, stop, clash, handoff,
+#                                       near-handoff or note (pr-merged and
+#                                       ci-red: written by pr-watch.sh when the
+#                                       pull request merges or a check fails)
 #                                       (near-handoff: the context hook at 120k;
 #                                       an event of handoff warns when the
 #                                       session's status file is over 6 KB)
@@ -26,7 +29,8 @@
 #   watch [-w SECS] [KIND...]           block until a NEW event of one of the
 #                                       KINDs is appended (default
 #                                       blocked-command, clash, handoff,
-#                                       near-handoff; lines of the watcher's own
+#                                       near-handoff, pr-merged, ci-red; lines
+#                                       of the watcher's own
 #                                       session are skipped); prints it; exit 75 after
 #                                       SECS. The driver's free watch: a
 #                                       background Bash, no turn until a line
@@ -133,7 +137,7 @@ case "$cmd" in
     ;;
   event)
     kind=${1:-}; shift || true
-    case "$kind" in pr-merged|release-out|blocked-command|stop|clash|handoff|near-handoff|note) ;; *) die "event KIND: pr-merged, release-out, blocked-command, stop, clash, handoff, near-handoff or note" ;; esac
+    case "$kind" in pr-merged|ci-red|release-out|blocked-command|stop|clash|handoff|near-handoff|note) ;; *) die "event KIND: pr-merged, ci-red, release-out, blocked-command, stop, clash, handoff, near-handoff or note" ;; esac
     if [ "${1:-}" = --file ]; then
       [ -r "${2:-}" ] || die "event --file: cannot read '${2:-}'"
       set -- "$(cat "$2")"
@@ -170,7 +174,7 @@ print("%s: %s -- %s" % (d.get("tool_name", "?"), " ".join(str(what).split())[:16
     while [ $# -gt 0 ]; do
       case "$1" in -w) secs=$2; shift 2 ;; *) kinds+=("$1"); shift ;; esac
     done
-    [ ${#kinds[@]} -gt 0 ] || kinds=(blocked-command clash handoff near-handoff)
+    [ ${#kinds[@]} -gt 0 ] || kinds=(blocked-command clash handoff near-handoff pr-merged ci-red)
     skip=$me; [ "$skip" = unknown ] && skip=""
     from=$(wc -l < "$LOG")
     end=$(( ${secs:+$(date +%s)+secs} + 0 ))

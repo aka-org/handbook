@@ -70,6 +70,10 @@ echo 'not json' | S --as h denied; rc=$?
 S watch -w 2 >/dev/null; rc=$?; [ $rc = 75 ]; check "watch ignores events already logged and times out (exit $rc)" $?
 ( sleep 1; S --as a event note ignored; sleep 0.5; S --as a event clash 'web vs b' ) & out=$(S watch -w 10); rc=$?; wait
 [ $rc = 0 ] && grep -q ' a clash web vs b$' <<<"$out"; check "watch wakes on the next default-kind event, not a note" $?
+for k in pr-merged ci-red; do
+  ( sleep 1; S --as a event "$k" 'aka-org/x#7 y' ) & out=$(S watch -w 10); rc=$?; wait
+  [ $rc = 0 ] && grep -q " a $k aka-org/x#7 y$" <<<"$out"; check "watch wakes on $k by default (pr-watch.sh writes it)" $?
+done
 ( sleep 1; S --as a event note 'n1' ) & out=$(S watch -w 10 note); rc=$?; wait
 [ $rc = 0 ] && grep -q ' note n1$' <<<"$out"; check "watch takes the kinds to wait for" $?
 

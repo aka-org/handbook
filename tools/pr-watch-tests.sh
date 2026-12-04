@@ -19,15 +19,27 @@ r=$(awk -v k="$i" 'BEGIN{RS="--\n"} NR==k+1' "$PRW_READS")
 printf '%s' "$r"
 EOF
 chmod +x "$tmp/bin/gh"
+# Stand-ins for state.sh (logs its arguments) and tmux (the session's name).
+# shellcheck disable=SC2016  # expanded by the stand-in, not here
+printf '#!/bin/bash\necho "$*" >>"$PRW_DIR/events"\n' >"$tmp/bin/state"
+printf '#!/bin/bash\necho proj\n' >"$tmp/bin/tmux"
+chmod +x "$tmp/bin/state" "$tmp/bin/tmux"
 pass=0; fail=0
 # case NAME EXPECTED_EXIT EXPECTED_WORDS [ARGS...] -- reads on stdin
 case_() {
   local name=$1 want=$2 words=$3; shift 3
-  rm -f "$tmp/i"; cat >"$tmp/reads"
-  out=$(PATH="$tmp/bin:$PATH" PRW_DIR=$tmp PRW_READS=$tmp/reads "$here/pr-watch.sh" -i 0 "$@" 7 2>&1)
+  rm -f "$tmp/i" "$tmp/events"; cat >"$tmp/reads"
+  out=$(PATH="$tmp/bin:$PATH" PRW_DIR=$tmp PRW_READS=$tmp/reads PR_WATCH_STATE=$tmp/bin/state \
+    TMUX_PANE=${PRW_PANE:-} "$here/pr-watch.sh" -i 0 "$@" 7 2>&1)
   got=$?; last=$(tail -n1 <<<"$out")
   if [ "$got" = "$want" ] && grep -qF -- "$words" <<<"$last"; then pass=$((pass + 1)); echo "ok    $name (exit $got)"
   else fail=$((fail + 1)); echo "FAIL  $name: exit $got, want $want; last line: $last"; fi
+}
+# event_ NAME EXPECTED: the state.sh call the last case made ("" for none)
+event_() {
+  local got; got=$(cat "$tmp/events" 2>/dev/null)
+  if [ "$got" = "$2" ]; then pass=$((pass + 1)); echo "ok    $1"
+  else fail=$((fail + 1)); echo "FAIL  $1: state.sh got '$got', want '$2'"; fi
 }
 case_ "pending then green" 4 "green all 1 checks" <<'EOF'
 S OPEN
@@ -50,6 +62,12 @@ C red optional codeql
 S MERGED
 M UNKNOWN
 EOF
+event_ "a merge writes a pr-merged event" "event pr-merged aka-org/x#7 merged"
+PRW_PANE=%9 case_ "in tmux: merged" 0 "#7 merged" <<'EOF'
+S MERGED
+M UNKNOWN
+EOF
+event_ "in tmux the event goes to the tmux session's project" "-p proj event pr-merged aka-org/x#7 merged"
 case_ "a check turns red, named as required" 3 "red ci (required)" <<'EOF'
 S OPEN
 M MERGEABLE
@@ -59,6 +77,7 @@ S OPEN
 M MERGEABLE
 C red required ci
 EOF
+event_ "a red check writes a ci-red event" "event ci-red aka-org/x#7 ci (required)"
 case_ "a required check red at the baseline" 3 "red ci (required)" <<'EOF'
 S OPEN
 M MERGEABLE
@@ -75,6 +94,7 @@ M MERGEABLE
 S OPEN
 M CONFLICTING
 EOF
+event_ "a conflict writes no event" ""
 case_ "closed" 1 "closed" <<'EOF'
 S CLOSED
 M UNKNOWN

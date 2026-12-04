@@ -26,10 +26,18 @@
 #   timeout   5     -t passed with none of the above
 #   error     6     five checks in a row failed to read the pull request
 #
+# A merge and a red check are also written to the project's event log
+# (state.sh event pr-merged / ci-red, detail "<repo>#<n> ..."), so the
+# driver's `state.sh watch` sees them even when the session that started
+# the watch has ended. The project is the tmux session's name when run in
+# one (the launcher names it after the project), else state.sh's own
+# choice; the session is state.sh's (the tmux window). PR_WATCH_STATE
+# replaces state.sh (tests). A failed write never stops the watch's line.
+#
 # What a session does with each line is in sessions.md ("A session's
 # work", the merge watch). A required check is read from GitHub's own
 # isRequired, which a repository without branch rules reports as false for
-# every check. It reads only; it changes nothing on GitHub.
+# every check. It reads GitHub only; it changes nothing there.
 set -u
 repo=; every=60; hours=8
 usage() { sed -n '2,/^set -u/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit "${1:-0}"; }
@@ -63,7 +71,16 @@ read_pr() {
        | "C \(if ($s|IN("FAILURE","CANCELLED","TIMED_OUT","ACTION_REQUIRED","STARTUP_FAILURE","ERROR")) then "red"
               elif ($s|IN("SUCCESS","SKIPPED","NEUTRAL")) then "ok" else "pending" end) \(if .isRequired then "required" else "optional" end) \(.name // .context)")' 2>/dev/null
 }
-say() { echo "$(date '+%F %R %Z') $repo#$n $1 $2"; exit "$3"; }
+record() {
+  local st=${PR_WATCH_STATE:-$(dirname "$0")/state.sh} p=()
+  [ -z "${TMUX_PANE:-}" ] || p=(-p "$(tmux display-message -p -t "$TMUX_PANE" '#{session_name}' 2>/dev/null)")
+  [ "${p[1]:-x}" != "" ] || p=()
+  "$st" "${p[@]}" event "$1" "$repo#$n $2" >/dev/null 2>&1 || true
+}
+say() {
+  case "$1" in merged) record pr-merged "merged" ;; red) record ci-red "$2" ;; esac
+  echo "$(date '+%F %R %Z') $repo#$n $1 $2"; exit "$3"
+}
 
 base=; fails=0; deadline=$(( $(date +%s) + ${hours%.*} * 3600 ))
 while :; do
