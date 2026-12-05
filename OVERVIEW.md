@@ -190,8 +190,8 @@ the push tool) is read by our scripts and is not a Claude Code layer.
 | `tools/sessions.sh` | the launcher: one tmux window per brief, the role's settings, resume or `--fresh`, `--stop`, `--list` |
 | `tools/state.sh` | shared state: heavy-job slot, event log (incl. `handoff`), claims, the driver's watch |
 | `tools/context-note.py`, `keepalive.py`, `driver-tick.py` | hooks: a note at 120k / 150k of context (a session hands off and restarts fresh; at 120k it also records a `near-handoff` event the driver's watch reports, so the driver asks the owner to plan the refresh); the driver's cache keep-alive (one line per poll in `<STATE_DIR>/<project>/keepalive/<id>.log` naming the guard that held it back) and its tick (five lines of what changed) |
-| `tools/bg-check.py` | a hook in every role: refuses `pr-watch.sh` or `state.sh watch`/`wait` ended with a shell `&` (untracked, it never wakes the session); run them as the Bash tool's background run |
-| `tools/pr-guard.py` | hooks in every role that keep a session watching its own open pull requests: the `pr-watch.sh` command after `ghpr open`, a refused stop while one has no watch, the list again at a start; `pr-guard-tests.py` |
+| `tools/bg-check.py` | a hook in every role: refuses `wait.sh`, `pr-watch.sh` or `state.sh watch`/`wait` ended with a shell `&` (untracked, it never wakes the session); run them as the Bash tool's background run |
+| `tools/pr-guard.py` | hooks in every role that keep a session watching its own open pull requests: the `wait.sh pr` command after `ghpr open`, a refused stop while one has no watch or while `Waits on:` (or the last message) names a job, build or check that no wait covers, the list again at a start; `pr-guard-tests.py` |
 | `tools/cleanup.sh` | remove a finished worktree and its branches in one asked command |
 | `tools/waiting.py`, `usage.sh`, `usage-sessions.py` | what waits on the owner; context and plan usage; tokens per session from the transcripts (`usage.sh --tokens`); `--flow` how the context ran, the fresh-start cost and where a unit should end, `--flow --line NAME` the line for a status file's Usage; `--prompts` the tokens, calls and wall time per prompt, by what started it (typed, tick, event, peer) |
 | `tools/statusline.sh`, `tmux-mark.sh` | the status line (context, plan use); every mark change is logged to `<STATE_DIR>/tmux-marks.log` (when, window, old to new, action, hook message); the tab colours: red a question, pale yellow a fresh start due, pale green a finished turn not yet looked at (in that order of precedence) |
@@ -199,6 +199,7 @@ the push tool) is read by our scripts and is not a Claude Code layer.
 | `tools/claude-settings.sh`, `automode.py`, `config.sh` | apply the shared settings; fill auto mode's text; read `config.env` |
 | `tools/ghpr` | push a branch and open its pull request as a GitHub App (never merges, never pushes `main`) |
 | `tools/pr-watch.sh` | wait on a pull request with no turn spent; one line and exit when it merges, closes, conflicts, or a check turns red or all green; 8-hour cap |
+| `tools/wait.sh` | the one way to wait: `pr N [--until merged]`, `job NAME`, `build ID` as a background command; writes the status file's `Waits on:` line, exits on what needs action (`wait-tests.sh`) |
 | `tools/worktrees.sh` | a repository's worktrees: dirty, unshipped, PR, which session names them; `--apply` removes the finished ones |
 | `tools/render-review.sh`, `store-server.sh` | render a review for reading; serve the store |
 | `tools/workstation-check.sh` | verify the files and tools the setup needs (`workstation.md` lists each, with its owner, mode and how to recreate it; `claude-login:N` fails when the Claude sign-in ends within N days) |
