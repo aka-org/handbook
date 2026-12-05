@@ -20,7 +20,11 @@ nothing but the driver. A round:
    `tools/waiting.py <project dir>` (the open sessions' questions, oldest
    first; closed sessions whose worktree remains; closed sessions whose
    waiting section was never cleared, by name only) and `sessions.sh
-   --list <project dir>` (who runs). The driver is the planner and the
+   --list <project dir>` (who runs). To look at one session, one call:
+   `sessions.sh --peek NAME [--peek NAME]... <project dir>` (its state,
+   window, `Updated:` and `Waits on:` lines, open questions and the last
+   lines of its pane), never `claude agents`, a status-file read and a
+   `tmux capture-pane` one after another. The driver is the planner and the
    overview, not a relay: sessions order their own slot, claims and
    dependencies through the state; the driver drafts plans and briefs with
    the owner, decides the order and the start of sessions, watches usage,
@@ -93,7 +97,7 @@ nothing but the driver. A round:
    while the owner is still deciding earlier items loses the owner's
    track of them.
 
-These three launcher forms (`--detach`, `--stop`, `--list`) are the only
+These four launcher forms (`--detach`, `--stop`, `--list`, `--peek`) are the only
 ones the driver's role allows; the driver never stops or restarts itself
 (the launcher refuses a stop run from the window it targets).
 
