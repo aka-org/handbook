@@ -252,6 +252,14 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
 ## The status file
 
 - **Template**: the handbook's [templates/status.md](templates/status.md).
+- **One call writes it**: `tools/state.sh status [-m NOTE] [--waits TEXT]
+  [--add SECTION TEXT]... [--usage]` stamps `Updated:` with the time now
+  (and the note), sets `Waits on:`, appends a one-line item to a section
+  and adds the usage figures, so a stamp, a field and the usage lines
+  are one call, not a `date`, a `usage.sh` and an edit. A multi-line Done
+  item is still an edit (Read the lines first, then Edit). The driver
+  stamps its own notes files the same way (`--file notes/owner_list.md`;
+  `--add Decided TEXT` to a decisions file).
 - **Updated**: local time with its zone, from `date '+%F %R %Z'`, never
   typed. A hook checks the line on every edit and says when it is off.
 - **Done**: each item names its commit and the checks that passed on it.
@@ -259,7 +267,8 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
 - **Waiting on the user**: each question stands on its own and names the
   file to read. Clear the section when the answer comes.
 - **Weekly practice figures**: `tools/practice-figures.py --project <main checkout> --since <Monday>` prints, per day and per session, the cost per request, the share of cost at 120k and 150k or more, full cache re-writes, tool calls per request, runs of read-only requests and polls (weights are an assumption, named in its docstring). The driver runs it for the Friday lessons review, before and after a change of practice.
-- **Usage**: at each stop, the line `tools/usage.sh --tokens --project <main checkout> <name>` prints, and the line `tools/usage.sh --tokens --flow --line --project <main checkout> <name>` prints (fresh-start cost, the context at each unit's end, handoff and stop, cold resumes, ticks, calls past the break-even line). The driver's weekly table is `usage.sh --tokens --flow --since <Monday>`; its closing lines state the rule it tests ([sessions-driver.md](sessions-driver.md), "When a unit's end should fall").
+- **Usage**: at each stop, `state.sh status --usage` adds both lines below
+  to "## Usage". By hand: the line `tools/usage.sh --tokens --project <main checkout> <name>` prints, and the line `tools/usage.sh --tokens --flow --line --project <main checkout> <name>` prints (fresh-start cost, the context at each unit's end, handoff and stop, cold resumes, ticks, calls past the break-even line). The driver's weekly table is `usage.sh --tokens --flow --since <Monday>`; its closing lines state the rule it tests ([sessions-driver.md](sessions-driver.md), "When a unit's end should fall").
 
 ## Starting, stopping, resuming
 
