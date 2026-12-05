@@ -4,11 +4,16 @@
 # command (run_in_background), it costs no model turn while nothing changes:
 # the session is woken once, when the command exits.
 #
-#   pr-watch.sh [-R OWNER/REPO] [-i SECS] [-t HOURS] NUMBER
+#   pr-watch.sh [-R OWNER/REPO] [-i SECS] [-t HOURS] [-u] NUMBER
 #
 #   -R  the repository (default: the current directory's GitHub repository)
 #   -i  seconds between checks (default 60)
 #   -t  hours before giving up (default 8)
+#   -u  until merged: for a pull request already waiting on the owner's
+#       merge. Green does not end the watch: it prints the line
+#       "<time> <repo>#<n> green (waiting for the merge) ..." and goes on,
+#       so the watch ends only on a merge, a close, a conflict or a red
+#       check (tools/wait.sh writes that green to the status file)
 #
 # The first check is the baseline, printed as a "watching" line. It exits at
 # the first of these, with the line "<time> <repo>#<n> <kind> <detail>":
@@ -44,11 +49,11 @@
 # isRequired, which a repository without branch rules reports as false for
 # every check. It reads GitHub only; it changes nothing there.
 set -u
-repo=; every=60; hours=8
+repo=; every=60; hours=8; until_merged=
 usage() { sed -n '2,/^set -u/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit "${1:-0}"; }
-while getopts R:i:t:h o; do
+while getopts R:i:t:uh o; do
   case $o in
-    R) repo=$OPTARG ;; i) every=$OPTARG ;; t) hours=$OPTARG ;;
+    R) repo=$OPTARG ;; i) every=$OPTARG ;; t) hours=$OPTARG ;; u) until_merged=1 ;;
     h) usage 0 ;; *) usage 64 >&2 ;;
   esac
 done
@@ -108,7 +113,12 @@ while :; do
       new=$(grep -vxF -f <(printf '%s\n' "$base_red") <<<"$red" | grep . | sed 's/^\(required\|optional\) \(.*\)/\2 (\1)/' | paste -sd, -)
       [ -z "$new" ] || say red "$new" 3
       if [ "$total" -gt 0 ] && [ "$notok" -eq 0 ] && [ "$base_notok" -gt 0 ]; then
-        say green "all $total checks finished without a failure" 4
+        if [ -n "$until_merged" ]; then
+          echo "$(date '+%F %R %Z') $repo#$n green (waiting for the merge) all $total checks finished without a failure"
+          base_notok=0
+        else
+          say green "all $total checks finished without a failure" 4
+        fi
       fi
     fi
   fi

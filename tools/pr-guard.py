@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Keeps a session watching its own open pull requests.
+"""Keeps a session watching its own open pull requests, and anything its
+status file says it waits on.
 
 usage (hooks, from roles/common.json; stdin is the hook's JSON):
   pr-guard.py opened   a "PostToolUse" hook on Bash: when the command ran
                        `ghpr open` or `gh pr create` and its output names a
-                       pull request, adds to the context the `pr-watch.sh`
+                       pull request, adds to the context the `wait.sh pr`
                        command to start now as a background Bash command
   pr-guard.py stop     a "Stop" hook: refuses the stop while one of the
                        session's open pull requests has no `pr-watch.sh`
-                       running under the session, naming the pull request
-                       and the command
+                       (which `wait.sh pr` runs) running under the session, naming the pull request
+                       and the command; or while the status file's
+                       `Waits on:` line names a job, a build, CI, a deploy
+                       or a pull request (`#<n>`) that no wait running under
+                       the session covers, naming the `wait.sh` command
   pr-guard.py start    a "SessionStart" hook: lists the session's open pull
                        requests and adds "start the watch" for each, so a
                        restart picks up the watches its earlier run had
@@ -36,6 +40,20 @@ program is `claude`: Claude Code runs hooks and Bash-tool commands as its
 children, and a background command stays one until it exits (measured; the
 same tree keepalive.py reads).
 
+"Covers a `Waits on:` line" (the one wait check): `Waits on: nothing ...`,
+a hand-off (below) or a line without a job, build, CI, checks, deploy or
+`#<n>` needs no wait. A line naming `job NAME` needs `wait.sh ... job NAME`
+running under the session, `build ID` a `wait.sh ... build ID`, `#<n>` a
+`pr-watch.sh` on n (wait.sh runs one); a line naming only the kind ("the
+teams job", "CI") needs any wait.sh, pr-watch.sh or deploy watch running.
+`tools/wait.sh` writes the line itself and sets it to `nothing` when it
+ends, so a session using it never meets this check. The turn's last message
+counts too: when it promises to act on a job's, build's, deploy's or
+check's end ("I'll record whether it completes", "once the build finishes")
+and no wait of any kind runs, the stop is refused the same way. The message
+is the hook's `last_assistant_message`, else the last assistant text of
+`transcript_path`.
+
 The stop guard lets a pull request go when the status file's `Waits on:`
 line names it (`#<n>`) and says it is a hand-off: "handed to ops", "handoff",
 "hand-off", "restart" or `/steward` (sessions.md, "Who owns a pull request"). A name
@@ -52,10 +70,13 @@ Writes: nothing.
 import json, os, re, subprocess, sys
 from pathlib import Path
 
-WATCH = "~/repos/handbook/tools/pr-watch.sh"
+WATCH = "~/repos/handbook/tools/wait.sh pr"
 OPENS = re.compile(r"\bghpr\s+open\b|\bgh\s+pr\s+create\b")
 PR_URL = re.compile(r"github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
-WATCH_RUN = re.compile(r"pr-watch\.sh((?:\s+-[Rith]\s*\S+)*)\s+(\d+)\b")
+WATCH_RUN = re.compile(r"pr-watch\.sh((?:\s+-[Rit]\s*\S+|\s+-u)*)\s+(\d+)\b")
+WAIT = "~/repos/handbook/tools/wait.sh"
+ANY_WAIT = re.compile(r"wait\.sh|pr-watch\.sh|deploy_watch|state\.sh\s+wait\b")
+WAIT_KIND = re.compile(r"\b(jobs?|builds?|ci|checks|deploy|deployment|cronjob|rollout)\b", re.I)
 
 
 def watch_command(slug: str, n: int) -> str:
@@ -131,7 +152,7 @@ def session_name(claude_args: str) -> str:
         r = subprocess.run(["tmux", "display-message", "-p", "-t", pane, "#{window_name}"],
                            capture_output=True, text=True)
         if r.returncode == 0 and r.stdout.strip():
-            return r.stdout.strip().rstrip("!+")
+            return r.stdout.strip().lstrip("!+")
     return os.environ.get("STATE_SESSION", "")
 
 
@@ -201,14 +222,92 @@ def handed_on(status: str) -> set[int]:
     """Numbers the status file's `Waits on:` line names (`#<n>`), when that
     line records a hand-off (HANDOFF) and not a wait of the running session."""
     for line in status.splitlines():
-        if line.startswith("Waits on:") and HANDOFF.search(line):
+        if line.startswith("Waits on:") and HANDOFF.search(line) and not line[9:].strip().lower().startswith("nothing"):
             return {int(n) for n in re.findall(r"#(\d+)", line)}
     return set()
 
 
-def session_state(data: dict) -> tuple[list[tuple[str, int]], set, set[int]]:
-    """The session's open pull requests, its running watches, and the
-    numbers its status file hands on."""
+def waits_line(status: str) -> str:
+    """The text of the status file's `Waits on:` line ("" without one)."""
+    for line in status.splitlines():
+        if line.startswith("Waits on:"):
+            return line[len("Waits on:"):].strip()
+    return ""
+
+
+def unwatched_wait(waits: str, cmdlines: list[str]) -> str | None:
+    """The `wait.sh` command a `Waits on:` line asks for when no running
+    wait covers it, else None (see "Covers a `Waits on:` line" above)."""
+    if not waits or waits.lower().startswith("nothing") or HANDOFF.search(waits):
+        return None
+    waiting = [c for c in cmdlines if ANY_WAIT.search(c)]
+    running = {n for _, n in watched(waiting)}
+    targets, missing = 0, []
+    for m in re.finditer(r"\bjob\s+([\w.-]*\d[\w.-]*|[\w]+-[\w.-]+)", waits):
+        targets += 1
+        if not any(re.search(rf"wait\.sh\b.*\bjob\s+{re.escape(m.group(1))}(\s|$)", c) for c in waiting):
+            missing.append(f"{WAIT} job {m.group(1)}")
+    for m in re.finditer(r"\bbuild\s+([0-9a-f]{8}[0-9a-f-]*)", waits):
+        targets += 1
+        if not any(re.search(rf"wait\.sh\b.*\bbuild\s+{re.escape(m.group(1))}", c) for c in waiting):
+            missing.append(f"{WAIT} build {m.group(1)}")
+    for n in dict.fromkeys(int(x) for x in re.findall(r"#(\d+)", waits)):
+        targets += 1
+        if n not in running:
+            missing.append(f"{WAIT} pr -R OWNER/REPO {n} --until merged")
+    if missing:
+        return "; ".join(missing)
+    if targets or not WAIT_KIND.search(waits) or waiting:
+        return None
+    return f"{WAIT} job NAME | build ID | pr -R OWNER/REPO N"
+
+
+PROMISE = re.compile(
+    r"\b(?:I'll|I will|will)\b[^.\n]{0,80}?\b(?:when|once|whether|if|after)\b[^.\n]{0,40}?"
+    r"\b(?:it|job|build|deploy|rollout|checks|CI|run)\b[^.\n]{0,30}?"
+    r"\b(?:complete[sd]?|finish(?:es)?|ends?|pass(?:es)?|fails?|lands?|goes green|turns? (?:red|green))\b", re.I)
+
+
+def last_message(data: dict) -> str:
+    """The turn's last assistant text: the hook's field, else the transcript's tail."""
+    if data.get("last_assistant_message"):
+        return str(data["last_assistant_message"])
+    path = data.get("transcript_path")
+    try:
+        with open(path, "rb") as f:
+            f.seek(max(0, os.path.getsize(path) - 400_000))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except (OSError, TypeError):
+        return ""
+    for line in reversed(lines):
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if d.get("type") == "assistant":
+            texts = [b.get("text", "") for b in (d.get("message") or {}).get("content") or []
+                     if isinstance(b, dict) and b.get("type") == "text"]
+            if texts:
+                return "\n".join(texts)
+        elif d.get("type") == "user" and not d.get("toolUseResult"):
+            content = (d.get("message") or {}).get("content")
+            if isinstance(content, str) or any(isinstance(b, dict) and b.get("type") == "text" for b in content or []):
+                return ""
+    return ""
+
+
+def promised_wait(text: str, cmdlines: list[str]) -> str | None:
+    """The promise in `text` to act on something's end, when no wait runs."""
+    m = PROMISE.search(text or "")
+    if not m or any(ANY_WAIT.search(c) for c in cmdlines):
+        return None
+    return m.group(0)
+
+
+def session_state(data: dict) -> tuple[list[tuple[str, int]], set, set[int], str, list[str]]:
+    """The session's open pull requests, its running watches, the numbers
+    its status file hands on, its `Waits on:` text and the command lines
+    running under it."""
     table = proc_table()
     pid = claude_pid(table, os.getpid())
     args = table[pid][1] if pid else ""
@@ -217,8 +316,8 @@ def session_state(data: dict) -> tuple[list[tuple[str, int]], set, set[int]]:
     prs = []
     for tree in worktrees(name, status, repos_dir()):
         prs += [p for p in open_prs(tree) if p not in prs]
-    running = watched(descendants(table, pid)) if pid else set()
-    return prs, running, handed_on(status)
+    cmds = descendants(table, pid) if pid else []
+    return prs, watched(cmds), handed_on(status), waits_line(status), cmds
 
 
 # ---- the hooks --------------------------------------------------------------
@@ -244,10 +343,24 @@ def on_opened(data: dict) -> dict | None:
 def on_stop(data: dict, state=session_state) -> dict | None:
     if data.get("stop_hook_active"):
         return None
-    prs, running, handed = state(data)
+    prs, running, handed, waits, cmds = state(data)
     bare = [(s, n) for s, n in prs if not has_watch(s, n, running) and n not in handed]
     if not bare:
-        return None
+        need = unwatched_wait(waits, cmds)
+        if not need:
+            said = promised_wait(last_message(data), cmds)
+            if not said:
+                return None
+            return {"decision": "block", "reason":
+                    f"Start the wait: your message says \"{said[:120]}\" and no wait runs, so nothing would "
+                    f"wake you when it ends. Run `{WAIT} job NAME | build ID | pr -R OWNER/REPO N` as a "
+                    "background Bash command (run_in_background); it writes the status file's `Waits on:` line "
+                    "itself (sessions.md, 'Waiting'). If you will not act on it, say so instead."}
+        return {"decision": "block", "reason":
+                f"Start the wait: your status file says `Waits on: {waits[:120]}` and no wait runs for it, so "
+                f"nothing would wake you when it ends. Run `{need}` as a background Bash command "
+                "(run_in_background); it writes the `Waits on:` line itself and wakes you on what needs action "
+                "(sessions.md, 'Waiting'). If the wait is over, set the line to `Waits on: nothing`."}
     what = "; ".join(f"{s}#{n}: `{watch_command(s, n)}`" for s, n in bare)
     return {"decision": "block", "reason":
             "Start the watch again: your open pull request has no watch running: " + what + ". Run it as a "
@@ -258,7 +371,7 @@ def on_stop(data: dict, state=session_state) -> dict | None:
 
 
 def on_start(data: dict, state=session_state) -> dict | None:
-    prs, running, _ = state(data)
+    prs, running = state(data)[:2]
     bare = [(s, n) for s, n in prs if not has_watch(s, n, running)]
     if not bare:
         return None
@@ -271,12 +384,14 @@ def on_start(data: dict, state=session_state) -> dict | None:
 def main() -> int:
     kind = sys.argv[1] if len(sys.argv) == 2 else ""
     if kind == "list":
-        prs, running, handed = session_state({"cwd": os.getcwd()})
+        prs, running, handed, waits, cmds = session_state({"cwd": os.getcwd()})
         for s, n in prs:
             mark = "watched" if has_watch(s, n, running) else "handed on" if n in handed else watch_command(s, n)
             print(f"{s}#{n} {mark}")
         if not prs:
             print("no open pull requests from this session's worktrees")
+        need = unwatched_wait(waits, cmds)
+        print(f"Waits on: {waits or '(no line)'} -- " + (f"no wait runs: {need}" if need else "covered"))
         return 0
     hooks = {"opened": on_opened, "stop": on_stop, "start": on_start}
     if kind not in hooks:
