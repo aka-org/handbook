@@ -48,8 +48,10 @@ beside it (the handbook checkout, `HANDBOOK_DIR`, by default
   past it.
 - **Edit existing text with the Edit tool**: it fails when the old text
   doesn't match, where a shell or Python replace silently changes nothing
-  (a "done" was once written over an edit that never landed). Read a big
-  file only around the change. A new file or an append may be Write or a
+  (a "done" was once written over an edit that never landed). The Edit
+  tool refuses a file the Read tool has not read: what you will edit,
+  read with Read and `offset`/`limit` around the change, never only with
+  `sed -n` or `grep`. A new file or an append may be Write or a
   heredoc. A `sed`, `str.replace` or similar only with a check in the same
   command that it matched (a count above 0).
 - **Commit subject**: `area: what changed`, imperative, at most 72
