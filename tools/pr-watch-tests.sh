@@ -146,5 +146,48 @@ EOF
 case_ "five failed reads" 6 "error" <<'EOF'
 FAIL
 EOF
+# has_ NAME WORDS: the last case's whole output holds WORDS
+has_() {
+  if grep -qF -- "$2" <<<"$out"; then pass=$((pass + 1)); echo "ok    $1"
+  else fail=$((fail + 1)); echo "FAIL  $1: no '$2' in: $out"; fi
+}
+case_ "-u: green is a line, not the end; then merged" 0 "#7 merged" -u <<'EOF'
+S OPEN
+M MERGEABLE
+C pending required ci
+--
+S OPEN
+M MERGEABLE
+C ok required ci
+--
+S MERGED
+M UNKNOWN
+EOF
+has_ "-u: the green line was printed" "green (waiting for the merge) all 1 checks"
+case_ "-u: green, then a re-run turns red" 3 "red ci (required)" -u <<'EOF'
+S OPEN
+M MERGEABLE
+C pending required ci
+--
+S OPEN
+M MERGEABLE
+C ok required ci
+--
+S OPEN
+M MERGEABLE
+C red required ci
+EOF
+case_ "-u: red at the start, then a re-run passes: still waits for the merge" 0 "#7 merged" -u <<'EOF'
+S OPEN
+M MERGEABLE
+C red required ci
+--
+S OPEN
+M MERGEABLE
+C ok required ci
+--
+S MERGED
+M UNKNOWN
+EOF
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

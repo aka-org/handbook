@@ -31,7 +31,7 @@ ghpr = {"tool_name": "Bash", "tool_input": {"command": "~/repos/handbook/tools/g
                                     "review requested from someone", "stderr": ""}}
 out = g.on_opened(ghpr)
 check("opened: ghpr open with a URL names the watch for it",
-      "pr-watch.sh -R aka-org/handbook 31" in context(out) and "background" in context(out))
+      "wait.sh pr -R aka-org/handbook 31" in context(out) and "background" in context(out))
 check("opened: the output is a PostToolUse context",
       (out or {}).get("hookSpecificOutput", {}).get("hookEventName") == "PostToolUse")
 create = {"tool_name": "Bash", "tool_input": {"command": "gh pr create --fill"},
@@ -48,10 +48,11 @@ check("opened: another tool adds nothing", g.on_opened(dict(ghpr, tool_name="Rea
 
 # ---- the process tree -------------------------------------------------------
 wrapper = ("/bin/bash -c source /home/u/.claude/shell-snapshots/snapshot-bash-1-a.sh 2>/dev/null || true && "
-           "{ 'eval' '~/repos/handbook/tools/pr-watch.sh -R aka-org/handbook 31' ; }")
+           "{ 'eval' '~/repos/handbook/tools/wait.sh pr -R aka-org/handbook 31' ; }")
 table = {1: (0, "/sbin/init"), 100: (1, "claude --settings r.json -n W-x --session-id abc go"),
-         101: (100, wrapper), 102: (101, "/bin/bash /home/u/repos/handbook/tools/pr-watch.sh -R aka-org/handbook 31"),
-         103: (102, "sleep 60"), 110: (100, "/bin/sh -c python3 pr-guard.py stop"), 111: (110, "python3 pr-guard.py stop"),
+         101: (100, wrapper), 102: (101, "/bin/bash /home/u/repos/handbook/tools/wait.sh pr -R aka-org/handbook 31"),
+         104: (102, "/bin/bash /home/u/repos/handbook/tools/pr-watch.sh -i 60 -t 8 -R aka-org/handbook -u 31"),
+         103: (104, "sleep 60"), 110: (100, "/bin/sh -c python3 pr-guard.py stop"), 111: (110, "python3 pr-guard.py stop"),
          200: (1, "claude -n other"), 201: (200, "bash pr-watch.sh -i 30 77")}
 check("claude_pid: the nearest claude ancestor of the hook", g.claude_pid(table, 111) == 100)
 check("claude_pid: none outside a session", g.claude_pid({5: (1, "bash"), 1: (0, "init")}, 5) is None)
@@ -98,14 +99,14 @@ with tempfile.TemporaryDirectory() as tmp:
     check("open_prs: a checkout on main has none", g.open_prs(main) == [])
 
 # ---- stop and start ----------------------------------------------------------
-def state(prs, running, handed):
-    return lambda data: (prs, running, handed)
+def state(prs, running, handed, waits="", cmds=()):
+    return lambda data: (prs, running, handed, waits, list(cmds))
 
 
 pr = [("aka-org/handbook", 31)]
 out = g.on_stop({}, state(pr, set(), set()))
 check("stop: an open pull request with no watch refuses the stop",
-      (out or {}).get("decision") == "block" and "pr-watch.sh -R aka-org/handbook 31" in out.get("reason", ""))
+      (out or {}).get("decision") == "block" and "wait.sh pr -R aka-org/handbook 31" in out.get("reason", ""))
 check("stop: its own watch running lets it stop", g.on_stop({}, state(pr, {("aka-org/handbook", 31)}, set())) is None)
 check("stop: a recorded hand-off lets it go", g.on_stop({}, state(pr, set(), {31})) is None)
 check("stop: the refusal leads with 'start the watch again' and says the Waits on: line is for a restart",
@@ -118,11 +119,71 @@ check("start: names each open pull request without a watch, handed on or not",
       "-R aka-org/handbook 31" in context(out) and "150" not in context(out))
 check("start: nothing open, nothing added", g.on_start({}, state([], set(), set())) is None)
 
+# ---- the one wait check: Waits on: and the last message ---------------------
+B = "2a929969-eb0c-4558-975f-0136e4847e60"
+uw = g.unwatched_wait
+check("waits: R-web 19:00, a build approval asked with no wait: names wait.sh build",
+      f"wait.sh build {B}" in (uw(f"the owner: approve build {B} for v0.15.0", []) or ""))
+check("waits: the same with wait.sh build running: covered",
+      uw(f"the owner: approve build {B}", [f"/bin/bash /h/tools/wait.sh build {B}"]) is None)
+check("waits: ops 11:2x, PRs named with no watch: both named",
+      "pr -R OWNER/REPO 3 " in (uw("the owner's merge of #3 and #150", []) or "") and "150" in uw("the owner's merge of #3 and #150", []))
+check("waits: one of the two watched: only the other named",
+      "150" not in (uw("the owner's merge of #3 and #150", ["bash pr-watch.sh -R a/b -u 150"]) or "x"))
+check("waits: wait.sh's own line with its wait running: covered",
+      uw("job reports-29941320 in pokechamps on prod-eu (wait.sh job reports-29941320), since 16:27 EET",
+         ["/bin/bash /h/tools/wait.sh job reports-29941320"]) is None)
+check("waits: a job named, another job's wait running: not covered",
+      "job reports-1" in (uw("job reports-1", ["bash wait.sh job reports-12"]) or ""))
+check("waits: the kind only ('the teams job, 141 min') and no wait: the generic command",
+      "job NAME" in (uw("the teams job, 141 min", []) or ""))
+check("waits: the kind only and some wait running: covered", uw("CI on the branch", ["bash wait.sh pr 4"]) is None)
+for line in ("nothing (last wait: job x complete)", "nothing", "the owner (questions 1-3)", "restart; the merge of #31",
+             "handed to ops: #31", ""):
+    check(f"waits: {line!r} needs no wait", uw(line, []) is None)
+check("waits_line: the text after the label", g.waits_line("x\nWaits on: job a-1\n") == "job a-1")
+
+ops = ("One item is left. The 14:00 UTC reports job on 0.14.2 was still Running at 24 minutes. I'll record whether "
+       "it completes in `notes/status/ops.md`, and I'll message the driver only if it fails.")
+check("promise: ops 16:25's last message with no wait running is caught", g.promised_wait(ops, []) is not None)
+check("promise: the same with a wait running passes", g.promised_wait(ops, ["bash wait.sh job r-1"]) is None)
+for t in ("I recorded it and stopped.", "I'll message the driver when you answer.", "Done: commit abc, tests pass."):
+    check(f"promise: {t!r} is none", g.promised_wait(t, []) is None)
+check("promise: 'once the build finishes' is one",
+      g.promised_wait("I'll start the deploy watch once the build finishes.", []) is not None)
+with tempfile.TemporaryDirectory() as tmp:
+    tp = Path(tmp) / "t.jsonl"
+    tp.write_text("\n".join(json.dumps(x) for x in (
+        {"type": "user", "message": {"content": "go"}},
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": ops}]}},
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash"}]}})) + "\n")
+    check("last_message: read from the transcript's tail", g.last_message({"transcript_path": str(tp)}) == ops)
+    check("last_message: the hook's field wins", g.last_message({"last_assistant_message": "x", "transcript_path": str(tp)}) == "x")
+    check("last_message: no transcript, empty", g.last_message({"transcript_path": str(Path(tmp) / "none")}) == "")
+
+out = g.on_stop({}, state([], set(), set(), "the teams job, 141 min"))
+check("stop: Waits on: a job with no wait refuses, naming wait.sh",
+      (out or {}).get("decision") == "block" and "wait.sh" in out["reason"] and out["reason"].startswith("Start the wait"))
+check("stop: Waits on: covered by a running wait passes",
+      g.on_stop({}, state([], set(), set(), "the teams job", ["bash wait.sh job teams-1"])) is None)
+out = g.on_stop({"last_assistant_message": ops}, state([], set(), set(), "nothing"))
+check("stop: the promise in the last message refuses", (out or {}).get("decision") == "block" and "I'll record" in out["reason"])
+check("stop: the promise refuses once", g.on_stop({"last_assistant_message": ops, "stop_hook_active": True},
+                                                  state([], set(), set(), "nothing")) is None)
+check("stop: an open pull request without a watch is named first",
+      "wait.sh pr -R aka-org/handbook 31" in g.on_stop({}, state(pr, set(), set(), "the teams job"))["reason"])
+
+real_run = g.subprocess.run
+g.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, 0, "!W-x\n", "")
+os.environ["TMUX_PANE"] = "%1"
+check("session_name: the tmux window's name without its leading '!' mark", g.session_name("claude go") == "W-x")
+g.subprocess.run = real_run
+
 # ---- the hook end to end ------------------------------------------------------
 r = subprocess.run([sys.executable, str(HERE / "pr-guard.py"), "opened"], input=json.dumps(ghpr),
                    capture_output=True, text=True)
 check("hook: `opened` prints the JSON on stdout, exit 0",
-      r.returncode == 0 and "pr-watch.sh -R aka-org/handbook 31" in context(json.loads(r.stdout or "{}")))
+      r.returncode == 0 and "wait.sh pr -R aka-org/handbook 31" in context(json.loads(r.stdout or "{}")))
 r = subprocess.run([sys.executable, str(HERE / "pr-guard.py"), "stop"], input="not json", capture_output=True, text=True)
 check("hook: unreadable input lets the stop through", r.returncode == 0 and r.stdout == "")
 

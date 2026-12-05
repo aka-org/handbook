@@ -12,6 +12,8 @@ CASES = [
     ("~/repos/handbook/tools/state.sh wait pr-merged '#5' &", 2),
     ("nohup ~/repos/handbook/tools/state.sh watch blocked-command > /tmp/w 2>&1 &", 2),
     ("~/repos/handbook/tools/pr-watch.sh 23", 0),
+    ("~/repos/handbook/tools/wait.sh job sync-1 &", 2),
+    ("~/repos/handbook/tools/wait.sh pr -R a/b 23 --until merged", 0),
     ("~/repos/handbook/tools/state.sh watch 2>&1", 0),
     ("~/repos/handbook/tools/state.sh watch clash && echo done", 0),
     ("sleep 5 & ls", 0),

@@ -4,7 +4,7 @@
 usage: bg-check.py     a "PreToolUse" hook on Bash (roles/common.json); stdin
 is the hook's JSON (`tool_input.command`)
 
-`pr-watch.sh`, `state.sh watch` and `state.sh wait` end by printing one line
+`wait.sh`, `pr-watch.sh`, `state.sh watch` and `state.sh wait` end by printing one line
 and exiting, and the session acts on that line. Run with a trailing `&` the
 command is untracked: Claude Code never learns it finished, so the line wakes
 no one (a merge went unseen this way). The Bash tool's own
@@ -14,7 +14,7 @@ model and which blocks the call; every other command passes.
 """
 import json, re, sys
 
-WAITS = re.compile(r"pr-watch\.sh|state\.sh\s+(?:watch|wait)\b")
+WAITS = re.compile(r"\bwait\.sh|pr-watch\.sh|state\.sh\s+(?:watch|wait)\b")
 
 
 def segments(cmd: str):
@@ -63,7 +63,7 @@ def main() -> int:
     except (ValueError, AttributeError):
         return 0
     if isinstance(cmd, str) and offending(cmd):
-        print("Refused: a wait command (pr-watch.sh, state.sh watch, state.sh wait) must not end in `&`: "
+        print("Refused: a wait command (wait.sh, pr-watch.sh, state.sh watch, state.sh wait) must not end in `&`: "
               "the shell's background is untracked, so its line never wakes you. Run the same command "
               "without `&` and set the Bash tool's run_in_background to true (sessions.md, 'The merge watch').",
               file=sys.stderr)
