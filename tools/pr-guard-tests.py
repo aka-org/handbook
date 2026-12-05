@@ -65,8 +65,11 @@ check("session_name: the claude process's -n", g.session_name(table[100][1]) == 
 # ---- the status file and the worktrees --------------------------------------
 status = ("# Status: W-x\n\nBrief: notes/next_agent_brief_W-x.md · worktrees: ../handbook-W-x, ../pokechamps-extra"
           " · branch: W-x\nUpdated: 2026-01-01 10:00 EET\n\nWaits on: the owner's merge of handbook #31\n")
-check("handed_on: the numbers on the Waits on: line", g.handed_on(status) == {31})
+check("handed_on: a wait on the owner names no hand-off", g.handed_on(status) == set())
 check("handed_on: none without the line", g.handed_on("# Status: x\n") == set())
+for line, want in (("Waits on: handed to ops: #31", {31}), ("Waits on: restart; the merge of #31 and #32", {31, 32}),
+                   ("Waits on: handoff of #31", {31}), ("Waits on: /steward watches #31", {31}), ("Waits on: the owner's apply of #31", set())):
+    check(f"handed_on: {line!r}", g.handed_on("# Status: x\n" + line + "\n") == want)
 with tempfile.TemporaryDirectory() as tmp:
     repos = Path(tmp)
     for d in ("handbook-W-x", "pokechamps-extra", "gcp-infra-W-x"):
@@ -104,7 +107,9 @@ out = g.on_stop({}, state(pr, set(), set()))
 check("stop: an open pull request with no watch refuses the stop",
       (out or {}).get("decision") == "block" and "pr-watch.sh -R aka-org/handbook 31" in out.get("reason", ""))
 check("stop: its own watch running lets it stop", g.on_stop({}, state(pr, {("aka-org/handbook", 31)}, set())) is None)
-check("stop: the Waits on: line naming it hands it on", g.on_stop({}, state(pr, set(), {31})) is None)
+check("stop: a recorded hand-off lets it go", g.on_stop({}, state(pr, set(), {31})) is None)
+check("stop: the refusal leads with 'start the watch again' and says the Waits on: line is for a restart",
+      out["reason"].startswith("Start the watch again") and "restart or a hand-off" in out["reason"])
 check("stop: refuses once: a stop after the refusal goes through",
       g.on_stop({"stop_hook_active": True}, state(pr, set(), set())) is None)
 check("stop: no open pull request, no refusal", g.on_stop({}, state([], set(), set())) is None)

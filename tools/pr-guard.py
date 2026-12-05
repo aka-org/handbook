@@ -37,8 +37,10 @@ children, and a background command stays one until it exits (measured; the
 same tree keepalive.py reads).
 
 The stop guard lets a pull request go when the status file's `Waits on:`
-line names it (`#<n>`): that hands it on (sessions.md, "Who owns a pull
-request"). It refuses once per stop: when Claude Code reports the stop is
+line names it (`#<n>`) and says it is a hand-off: "handed to ops", "handoff",
+"hand-off", "restart" or `/steward` (sessions.md, "Who owns a pull request"). A name
+without one of those words is a session still running, which keeps its own
+watch, so the guard refuses. It refuses once per stop: when Claude Code reports the stop is
 already a continuation after this refusal (`stop_hook_active`), it lets the
 stop through, so a guard that cannot be satisfied never loops. Every
 failure to read (no gh, no network, no status file) lets the stop through
@@ -192,10 +194,14 @@ def open_prs(tree: Path) -> list[tuple[str, int]]:
     return out
 
 
+HANDOFF = re.compile(r"\bhand(?:ed|s)?\b|\bhand-?off\b|\brestart|/steward", re.I)
+
+
 def handed_on(status: str) -> set[int]:
-    """Numbers the status file's `Waits on:` line names (`#<n>`)."""
+    """Numbers the status file's `Waits on:` line names (`#<n>`), when that
+    line records a hand-off (HANDOFF) and not a wait of the running session."""
     for line in status.splitlines():
-        if line.startswith("Waits on:"):
+        if line.startswith("Waits on:") and HANDOFF.search(line):
             return {int(n) for n in re.findall(r"#(\d+)", line)}
     return set()
 
@@ -244,9 +250,11 @@ def on_stop(data: dict, state=session_state) -> dict | None:
         return None
     what = "; ".join(f"{s}#{n}: `{watch_command(s, n)}`" for s, n in bare)
     return {"decision": "block", "reason":
-            "Your open pull request has no watch running: " + what + ". Start it as a background Bash "
-            "command (run_in_background) before you stop; or, if it moves on to the owner or another "
-            "session, name it (`#<n>`) on the status file's `Waits on:` line (sessions.md, 'Who owns a pull request')."}
+            "Start the watch again: your open pull request has no watch running: " + what + ". Run it as a "
+            "background Bash command (run_in_background) and keep it while you work. The status file's "
+            "`Waits on:` line passes the guard only for a restart or a hand-off (it names `#<n>` and says "
+            "\"handed to ops\", \"handoff\" or \"restart\"; sessions.md, 'Who owns a pull request'), "
+            "never as a way to wait on the owner while you still run."}
 
 
 def on_start(data: dict, state=session_state) -> dict | None:
