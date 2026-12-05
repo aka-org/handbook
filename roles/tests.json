@@ -282,5 +282,7 @@
   {"role": "worker", "tool": "Bash", "input": "~/repos/handbook/tools/cleanup.sh ../proj-adhoc-x adhoc-x", "expect": "ask", "note": "one prompt naming worktree and branch"},
   {"role": "ops", "tool": "Bash", "input": "~/repos/handbook/tools/cleanup.sh ../proj-adhoc-x adhoc-x", "expect": "ask"},
   {"role": "driver", "tool": "Bash", "input": "{launcher} --stop ops ~/repos/proj --stop-tasks", "expect": "ask", "note": "answering the exit-anyway dialog kills the tasks: the owner confirms"},
-  {"role": "worker", "tool": "Bash", "input": "{launcher} --stop ops ~/repos/proj --stop-tasks", "expect": "deny"}
+  {"role": "worker", "tool": "Bash", "input": "{launcher} --stop ops ~/repos/proj --stop-tasks", "expect": "deny"},
+  {"role": "driver", "tool": "Bash", "input": "{launcher} --detach --fresh ops ~/repos/proj --force", "expect": "ask", "note": "--force stops a running session and its background tasks: the owner confirms"},
+  {"role": "worker", "tool": "Bash", "input": "{launcher} --detach --fresh ops ~/repos/proj --force", "expect": "deny"}
 ]
