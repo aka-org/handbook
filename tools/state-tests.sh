@@ -34,7 +34,10 @@ wait
 S slot who heavy | grep -q free; check "the slot is free after the holder exits" $?
 
 S --as a slot run heavy -- sleep 6 & sleep 0.5
-kill -9 "$(pgrep -f "^flock .*slots/heavy.lock" | head -1)"; sleep 0.3
+# Only this test's flock: the pattern carries the scratch path, never the
+# machine's real slot (a bare "slots/heavy.lock" killed a live session's job).
+h=$(pgrep -f "^flock .* $D/slots/heavy\.lock " | head -1)
+if [ -n "$h" ]; then kill -9 "$h"; fi; sleep 0.3
 s=$(date +%s%N); S --as b slot run heavy -w 5 -- true; rc=$?; e=$(( ($(date +%s%N)-s)/1000000 ))
 [ $rc = 0 ] && [ $e -lt 1500 ]; check "a holder killed with SIGKILL frees the slot (next got it in $e ms)" $?
 
