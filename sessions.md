@@ -108,7 +108,9 @@ and exits, and the session acts on the line's kind:
 - **`red`, a check that is not required, or anything that needs a setting,
   a secret or the owner's approval**: a "Waiting on the user" entry in the
   status file and a question in the window; start the watch again (a red
-  check already there at the start is not reported twice).
+  check already there at the start is not reported twice: the watch names
+  it once on its "watching" line, then waits for a change, so a pull request
+  blocked on a required check stays watched).
 - **`green`**: note "CI green, waiting on the merge" in the status file and
   start the watch again.
 - **`closed`**: ask the owner whether the work is dropped or moves on.
@@ -150,7 +152,8 @@ owner types: a session cannot start it. The owner types it in a session's
 window instead of the session's own watch when a pull request will take
 review comments over days. The session then runs no `pr-watch.sh` of its
 own, and names the pull request on its `Waits on:` line (`/steward watches
-#<n>`), so the stop guard lets it go.
+#<n>`), so the stop guard lets it go (the guard accepts the line only when
+it says `/steward`, a restart or a hand-off).
 
 ## Who owns a pull request
 
@@ -161,8 +164,11 @@ own, and names the pull request on its `Waits on:` line (`/steward watches
 - **At a restart** (a handoff, a budget stop), the status file's `Waits
   on:` line names each open pull request and its watch command:
   `Waits on: the merge of handbook #31 (~/repos/handbook/tools/pr-watch.sh
-  -R aka-org/handbook 31)`. Naming it there lets the stop guard pass. The
-  start hook reminds the next run to start the watch again.
+  -R aka-org/handbook 31)`. Naming it there lets the stop guard pass, but
+  only a line that says "restart", "handoff" or "handed to" (or `/steward`):
+  a session that still runs keeps its own watch, and the guard refuses a
+  `Waits on:` line that only waits on the owner. The start hook reminds the
+  next run to start the watch again.
 - **A session closing for good hands its open pull requests to `ops`,**
   by name. Its `Waits on:` line says `#<n> handed to ops`, and the driver's
   next brief for `ops` carries the watch command. Until then, the watch's
