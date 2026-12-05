@@ -33,4 +33,24 @@ out=$(HANDBOOK=/h/book bash -c "$fn; first_extra worker")
 # --fresh on a running session: the stop closes its window, so the window is looked up again after it.
 awk '/--stop "\$name" "\$MAIN" \|\| exit 1/{f=1} f&&/find_window "\$name"/{r=1} /cap_ok "\$name" \|\| continue/{if(f)exit} END{exit !r}' "$HERE/sessions.sh"
 ok "--fresh looks the window up again after stopping the running session" $?
+
+# The exit dialog: answered "Exit and stop tasks" without --stop-tasks only when every task is the driver's state.sh watch.
+fn=$(sed -n '/^watch_only()/,/^}/p' "$HERE/sessions.sh")
+sh() { printf "/bin/bash -c source /home/u/.claude/shell-snapshots/snapshot-bash-1-x.sh 2>/dev/null || true && { 'eval' 'x' 2>/dev/null || :; } && eval '%s' < /dev/null && pwd -P >| /tmp/claude-ab-cwd\n" "$1"; }
+TL='~'  # a command line as typed, its tilde unexpanded
+wo() { bash -c "$fn; watch_only $1"; }
+sh '/home/u/repos/handbook/tools/state.sh watch' | wo 1; ok "one task, the driver's watch: exits" $?
+sh 'cd /home/u/repos/p && ~/repos/handbook/tools/state.sh watch' | wo 1; ok "the watch after a cd: exits" $?
+{ sh "$TL/repos/handbook/tools/state.sh watch"; sh '/h/tools/state.sh watch'; } | wo 2; ok "two watches: exits" $?
+{ sh "$TL/repos/handbook/tools/state.sh watch"; sh "$TL/repos/handbook/tools/wait.sh pr 3"; } | wo 2; ok "a watch and a PR wait: refuses" $((! $?))
+sh "$TL/repos/handbook/tools/state.sh slot run heavy -- ./job.sh" | wo 1; ok "a heavy job through state.sh: refuses" $((! $?))
+sh 'echo state.sh watch; sleep 900' | wo 1; ok "a command that only names the watch: refuses" $((! $?))
+sh "$TL/repos/handbook/tools/state.sh watch" | wo 2; ok "the dialog lists a task with no shell (a subagent): refuses" $((! $?))
+printf '' | wo 0; ok "no shell, no task: refuses" $((! $?))
+{ sh "$TL/repos/handbook/tools/state.sh watch"; echo "node /usr/bin/mcp-server"; } | wo 1; ok "a non-shell child (an MCP server) is not a task" $?
+
+# --fresh NAME --force stops through --stop --stop-tasks without asking; the refusals name it.
+grep -q '"\$HERE/sessions.sh" --stop "\$name" --stop-tasks "\$MAIN"' "$HERE/sessions.sh"; ok "--fresh --force stops with --stop-tasks" $?
+grep -q 'run --fresh \$name --force' "$HERE/sessions.sh"; ok "the --fresh refusal names --force" $?
+grep -q 'or --fresh \$STOP --force' "$HERE/sessions.sh"; ok "the background-task refusal names --fresh --force" $?
 echo "$fail failed"; [ "$fail" = 0 ]

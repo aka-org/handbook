@@ -59,7 +59,8 @@
       "Bash({git} push*)"
     ],
     "ask": [
-      "Bash({launcher} *--stop-tasks*)"
+      "Bash({launcher} *--stop-tasks*)",
+      "Bash({launcher} *--force*)"
     ]
   },
   "hooks": {

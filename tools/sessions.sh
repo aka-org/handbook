@@ -1,5 +1,5 @@
 #!/bin/bash
-# tools/sessions.sh [--dry-run] [--detach] [--fresh NAME] <project> [NAME...]
+# tools/sessions.sh [--dry-run] [--detach] [--fresh NAME [--force]] <project> [NAME...]
 # tools/sessions.sh --stop NAME [--dirty-ok] [--stop-tasks] [<project>]
 # tools/sessions.sh --list [<project>]
 # tools/sessions.sh --help
@@ -71,7 +71,10 @@
 # works on a session that is not running; a running one (a live process
 # with the recorded id) is first stopped as --stop does, after a yes typed
 # at the terminal; without a terminal (another session's tool call) it is
-# refused with a message and nothing changes. A window that only holds the
+# refused with a message and nothing changes. With --force the yes is not
+# asked and the stop is --stop --stop-tasks (for a driver's tool call or a
+# session that stopped answering; the driver's role asks the owner first).
+# A window that only holds the
 # shell of an ended session is replaced. The old transcript stays on disk.
 # NAME is the only session the run touches.
 #
@@ -94,6 +97,11 @@
 # stop its own tasks first (sessions.md), because stopping them kills a
 # heavy job or a merge watch half-way. With --stop-tasks it answers "Exit and
 # stop tasks" instead (the driver's role asks the owner before that form).
+# When every task is a `state.sh watch` (the driver's event watch: it only
+# reads, and a fresh start re-arms it and reads `state.sh tail`), it answers
+# "Exit and stop tasks" without --stop-tasks. A task counts as that watch when
+# the claude process's child shells are as many as the dialog's task lines
+# and each runs `state.sh watch`.
 #
 # --list prints each session of the project (a brief in notes/ or a record):
 # its state -- `running` (a live claude process with the recorded id),
@@ -127,7 +135,7 @@ set -u
 if [ "${1:-}" = --help ] || [ "${1:-}" = -h ]; then
   sed -n '2,/^set -u/{/^set -u/d;s/^# \{0,1\}//;p}' "$0"; exit 0
 fi
-DIRTY_OK=false; STOP_TASKS=false; DRY=false; ATTACH=true; DIR=""; names=(); FRESH=""; STOP=""; LIST=false
+DIRTY_OK=false; STOP_TASKS=false; FORCE=false; DRY=false; ATTACH=true; DIR=""; names=(); FRESH=""; STOP=""; LIST=false
 while [ $# -gt 0 ]; do
   a=$1; shift
   case "$a" in
@@ -138,6 +146,7 @@ while [ $# -gt 0 ]; do
     --list) LIST=true ;;
     --dirty-ok) DIRTY_OK=true ;;
     --stop-tasks) STOP_TASKS=true ;;
+    --force) FORCE=true ;;
     -*) echo "unknown option: $a" >&2; exit 2 ;;
     *) if [ -z "$DIR" ]; then DIR=$a; else names+=("$a"); fi ;;
   esac
@@ -264,6 +273,15 @@ live_pids() {
 
 # Prints 1 when a live claude process runs inside the process tree rooted at
 # the given pid (a tmux pane's shell), else nothing.
+# watch_only N: reads the command lines of a claude process's child shells
+# (`ps -o args= --ppid PID`) on stdin; true when there are N of them, N > 0,
+# and each runs `state.sh watch` (Claude Code runs a background command as
+# `bash -c source <snapshot> ... eval '<command>' < /dev/null ...`).
+watch_only() {
+  awk -v n="$1" '
+    /shell-snapshots/ { c++; if ($0 ~ /eval .(cd [^\047&;|]*&& *)?[^ \047]*state\.sh watch\047 /) w++ }
+    END { exit !(n > 0 && c == n && w == n) }'
+}
 pane_has_claude() {
   ps -eo pid=,ppid= | awk -v root="$1" -v live="$(live_pids)" '
     BEGIN { n = split(live, a, "\n"); for (i = 1; i <= n; i++) if (a[i] != "") L[a[i]] = 1 }
@@ -405,13 +423,13 @@ if [ -n "$STOP" ]; then
     screen=$(tmux capture-pane -p -t "$TMUX_SESSION:$wid" 2>/dev/null)
     if grep -q 'Background work is running' <<<"$screen"; then
       tasks=$(sed -n '/will stop when you exit/,/^ *❯\? *1\./p' <<<"$screen" | sed '1d;$d' | sed 's/^ *//' | grep -v '^$')
-      if $STOP_TASKS; then
+      if $STOP_TASKS || ps -o args= --ppid "$pid" | watch_only "$(grep -c . <<<"$tasks")"; then
         say "$STOP: stopping its background tasks:"; printf '  %s\n' "$tasks"
         tmux send-keys -t "$TMUX_SESSION:$wid" Enter
       else
         tmux send-keys -t "$TMUX_SESSION:$wid" Escape
         say "$STOP: not stopped: it has background tasks (exiting would kill them):"; printf '  %s\n' "$tasks"
-        say "$STOP: ask it to stop its own tasks first, or run --stop with --stop-tasks (kills a heavy job or a merge watch half-way)"
+        say "$STOP: ask it to stop its own tasks first, or run --stop with --stop-tasks, or --fresh $STOP --force (both kill a heavy job or a merge watch half-way)"
         exit 1
       fi
     fi
@@ -486,7 +504,10 @@ for name in "${names[@]}"; do
   [ -n "$id" ] || { id=$(adopt "$name"); [ -n "$id" ] && record "$name" "$id"; }
   if [ "$name" = "$FRESH" ]; then
     pid=""; [ -n "$id" ] && pid=$(live_pid "$id")
-    if [ -n "$pid" ] && ! $DRY && [ -t 0 ]; then
+    if [ -n "$pid" ] && ! $DRY && $FORCE; then
+      "$HERE/sessions.sh" --stop "$name" --stop-tasks "$MAIN" || exit 1; pid=$(live_pid "$id")
+      wid=""; ph=""; read -r wid ph _ < <(find_window "$name")
+    elif [ -n "$pid" ] && ! $DRY && [ -t 0 ]; then
       read -r -p "$name: is running (pid $pid). Stop it and start it fresh? [y/N] " yes
       case "$yes" in
         y|Y|yes) "$HERE/sessions.sh" --stop "$name" "$MAIN" || exit 1; pid=$(live_pid "$id")
@@ -496,7 +517,7 @@ for name in "${names[@]}"; do
       esac
     fi
     if [ -n "$pid" ]; then
-      say "$name: is running (pid $pid); not restarted. Stop it first ($HERE/sessions.sh --stop $name $MAIN), then run --fresh again."
+      say "$name: is running (pid $pid); not restarted. Stop it first ($HERE/sessions.sh --stop $name $MAIN), then run --fresh again, or run --fresh $name --force (stops it and its background tasks)."
       exit 1
     fi
     cap_ok "$name" || continue
