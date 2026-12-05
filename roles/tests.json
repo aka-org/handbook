@@ -139,6 +139,7 @@
   {"role": "worker", "tool": "Edit", "input": "{repo}/src/a.py", "expect": "prompt", "fixture": true},
   {"role": "driver", "tool": "Bash", "input": "{launcher} --list ~/repos/proj", "expect": "allow"},
   {"role": "driver", "tool": "Bash", "input": "{launcher} --stop ops ~/repos/proj", "expect": "allow"},
+  {"role": "driver", "tool": "Bash", "input": "{launcher} --peek R-web --peek ops -n 20 ~/repos/proj", "expect": "allow"},
   {"role": "driver", "tool": "Bash", "input": "{launcher} --detach --fresh ops ~/repos/proj", "expect": "allow"},
   {"role": "driver", "tool": "Bash", "input": "{launcher} --detach ~/repos/proj adhoc-x", "expect": "allow"},
   {"role": "driver", "tool": "Bash", "input": "{launcher} ~/repos/proj", "expect": "prompt"},

@@ -2,6 +2,7 @@
 # tools/sessions.sh [--dry-run] [--detach] [--fresh NAME [--force]] <project> [NAME...]
 # tools/sessions.sh --stop NAME [--dirty-ok] [--stop-tasks] [<project>]
 # tools/sessions.sh --list [<project>]
+# tools/sessions.sh --peek NAME [--peek NAME]... [-n LINES] [<project>]
 # tools/sessions.sh --help
 #
 # Opens a project's Claude Code sessions in one tmux session named after
@@ -103,6 +104,13 @@
 # the claude process's child shells are as many as the dialog's task lines
 # and each runs `state.sh watch`.
 #
+# --peek NAME prints, in one call, what the driver otherwise reads with
+# three: the session's state (running or stopped, and busy / idle from
+# `claude agents --json`), its window (found with or without the "!" or "+"
+# mark tmux shows before its name), its status file's Updated: and Waits on:
+# lines and its "Waiting on the user" items, and the last LINES (default 15)
+# lines of its pane (blank lines and rules left out). Read-only; repeat --peek for several sessions.
+#
 # --list prints each session of the project (a brief in notes/ or a record):
 # its state -- `running` (a live claude process with the recorded id),
 # `stopped` (no live process; `no conversation yet` when it never started)
@@ -135,7 +143,7 @@ set -u
 if [ "${1:-}" = --help ] || [ "${1:-}" = -h ]; then
   sed -n '2,/^set -u/{/^set -u/d;s/^# \{0,1\}//;p}' "$0"; exit 0
 fi
-DIRTY_OK=false; STOP_TASKS=false; FORCE=false; DRY=false; ATTACH=true; DIR=""; names=(); FRESH=""; STOP=""; LIST=false
+PEEK=(); PEEK_LINES=15; DIRTY_OK=false; STOP_TASKS=false; FORCE=false; DRY=false; ATTACH=true; DIR=""; names=(); FRESH=""; STOP=""; LIST=false
 while [ $# -gt 0 ]; do
   a=$1; shift
   case "$a" in
@@ -144,6 +152,8 @@ while [ $# -gt 0 ]; do
     --fresh) [ $# -gt 0 ] || { echo "--fresh needs a session name" >&2; exit 2; }; FRESH=$1; shift ;;
     --stop) [ $# -gt 0 ] || { echo "--stop needs a session name" >&2; exit 2; }; STOP=$1; shift ;;
     --list) LIST=true ;;
+    --peek) [ $# -gt 0 ] || { echo "--peek needs a session name" >&2; exit 2; }; PEEK+=("$1"); shift ;;
+    -n) [ $# -gt 0 ] && [ "${1//[0-9]/}" = "" ] || { echo "-n needs a number" >&2; exit 2; }; PEEK_LINES=$1; shift ;;
     --dirty-ok) DIRTY_OK=true ;;
     --stop-tasks) STOP_TASKS=true ;;
     --force) FORCE=true ;;
@@ -153,6 +163,7 @@ while [ $# -gt 0 ]; do
 done
 [ -z "$FRESH" ] || names=("$FRESH")
 [ -z "$STOP" ] || names=("$STOP")
+[ ${#PEEK[@]} -eq 0 ] || { names=("${PEEK[0]}"); LIST=true; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/config.sh"
 main_of() { local m; m=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && m=$(dirname "$m") && [ -d "$m/notes" ] && echo "$m"; }
@@ -371,8 +382,38 @@ retired() {
 
 SELF_WINDOW=$( [ -n "${TMUX_PANE:-}" ] && tmux display-message -p -t "$TMUX_PANE" '#{session_name}:#{window_id}' 2>/dev/null)
 
-# --- --list and --stop
-if $LIST; then
+# --- --list, --peek and --stop
+if [ ${#PEEK[@]} -gt 0 ]; then
+  agents=$(timeout 15 $CLAUDE agents --json 2>/dev/null)
+  for n in "${PEEK[@]}"; do
+    id=$(recorded "$n"); pid=""; [ -n "$id" ] && pid=$(live_pid "$id")
+    if [ -n "$pid" ]; then
+      st=$(jq -r --arg id "$id" '.[] | select(.sessionId == $id) | .status // empty' <<<"$agents" 2>/dev/null | head -1)
+      st="running (pid $pid${st:+, $st})"
+    elif retired "$n"; then st=closed
+    else st=stopped; fi
+    w=$(find_window "$n"); win="no window"; wid=""
+    if [ -n "$w" ]; then
+      read -r wid _ <<<"$w"
+      win="window $wid ($(tmux display-message -p -t "$TMUX_SESSION:$wid" '#{window_name}' 2>/dev/null))"
+    fi
+    echo "== $n: $st; $win"
+    f=$MAIN/notes/status/$n.md
+    if [ -f "$f" ]; then
+      grep -m2 -E '^(Updated|Waits on):' "$f"
+      waiting=$(sed -n '/^## Waiting on the user/,/^## /{/^## /d;/^[[:space:]]*$/d;/^- <question/d;p}' "$f")
+      [ -n "$waiting" ] && { echo "Waiting on the user:"; printf '%s\n' "$waiting"; }
+    else
+      echo "(no status file)"
+    fi
+    if [ -n "$wid" ]; then
+      echo "-- last $PEEK_LINES lines of its pane:"
+      tmux capture-pane -p -t "$TMUX_SESSION:$wid" 2>/dev/null | sed 's/[[:space:]]*$//' | grep -v -e '^$' -e '^─\{20,\}' | tail -n "$PEEK_LINES"
+    fi
+  done
+  exit 0
+fi
+if $LIST && [ ${#PEEK[@]} -eq 0 ]; then
   all=$( { cut -f1 "$STATE"; for f in "$MAIN"/notes/next_agent_brief_*.md; do [ -e "$f" ] && { n=$(basename "$f" .md); echo "${n#next_agent_brief_}"; }; done; } | sort -u)
   for n in $all; do
     id=$(recorded "$n"); w=$(find_window "$n"); win="no window"
