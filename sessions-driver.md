@@ -86,6 +86,13 @@ nothing but the driver. A round:
    the rule it changed, with its link: running sessions get it at their
    next start.
 
+   Reply to the owner at once only on a new decision or a change in what
+   the owner must do. Anything else (a unit's end, a session's progress,
+   a green check) waits for the next reply that is due anyway, batched
+   into "For your attention" or "State": one reply per step of a session
+   while the owner is still deciding earlier items loses the owner's
+   track of them.
+
 These three launcher forms (`--detach`, `--stop`, `--list`) are the only
 ones the driver's role allows; the driver never stops or restarts itself
 (the launcher refuses a stop run from the window it targets).
@@ -123,7 +130,10 @@ the handbook's checkout up to date first (only when clean and on `main`).
   work is running" dialog, answers Stay, lists the tasks and refuses. The
   session stops its own tasks (sessions.md); `--stop-tasks` answers "Exit and
   stop tasks" instead, which kills a heavy job or a merge watch half-way, so
-  the driver's role asks the owner before that form.
+  the driver's role asks the owner before that form. When every task is a
+  `state.sh watch` (the driver's own: it only reads, and a fresh start
+  re-arms it and reads `state.sh tail`), `--stop` answers "Exit and stop
+  tasks" by itself, so `--fresh driver` needs no message to the driver first.
 - **An exited session's window**: a window whose pane runs no claude
   process counts as stopped, like a note window: a start or resume
   replaces its pane.
@@ -132,8 +142,10 @@ the handbook's checkout up to date first (only when clean and on `main`).
   prompt "read the brief and your status file, and continue") and records
   the new ID in place of the old, so later runs resume the fresh one. It
   stops a running session first, after a yes at the terminal (without a
-  terminal, as from the driver's tool call, it refuses and names `--stop`); the
-  old transcript stays on disk. Restart the driver fresh at a phase
+  terminal, as from the driver's tool call, it refuses and names `--stop`
+  and `--force`). `--fresh NAME --force` skips the yes and stops with
+  `--stop-tasks` (the driver's role asks the owner first); the old
+  transcript stays on disk. Restart the driver fresh at a phase
   boundary.
 - **Role and model** come from the brief: a `Role: driver|ops|worker`
   line (else `driver` and `ops` by name, any other name a worker) picks
