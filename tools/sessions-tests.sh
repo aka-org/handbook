@@ -53,4 +53,17 @@ printf '' | wo 0; ok "no shell, no task: refuses" $((! $?))
 grep -q '"\$HERE/sessions.sh" --stop "\$name" --stop-tasks "\$MAIN"' "$HERE/sessions.sh"; ok "--fresh --force stops with --stop-tasks" $?
 grep -q 'run --fresh \$name --force' "$HERE/sessions.sh"; ok "the --fresh refusal names --force" $?
 grep -q 'or --fresh \$STOP --force' "$HERE/sessions.sh"; ok "the background-task refusal names --fresh --force" $?
+
+# --peek: a stopped session's state, its status lines and its open questions, in one call; nothing written.
+printf '# Status: adhoc-x\n\nUpdated: 2026-01-01 10:00 EET (u1)\n\nWaits on: the owner\n\n## Done\n- a\n\n## Waiting on the user\n- 1. pick A or B\n\n## Next\n- n\n' > "$T/repos/proj/notes/status/adhoc-x.md"
+before=$(find "$T/repos/proj" -newer "$T/repos/proj/notes/status/adhoc-x.md" | wc -l)
+out=$(HOME=$T REPOS_DIR=$T/repos TMUX="" CLAUDE_CMD=false "$HERE/sessions.sh" --peek adhoc-x "$T/repos/proj" 2>&1); rc=$?
+[ $rc = 0 ] && printf '%s\n' "$out" | grep -qx '== adhoc-x: stopped; no window' \
+  && printf '%s\n' "$out" | grep -qx 'Updated: 2026-01-01 10:00 EET (u1)' \
+  && printf '%s\n' "$out" | grep -qx 'Waits on: the owner' \
+  && printf '%s\n' "$out" | grep -qx -- '- 1. pick A or B' \
+  && ! printf '%s\n' "$out" | grep -q -- '- n$'
+ok "--peek prints the state, Updated, Waits on and the open questions only" $?
+[ "$(find "$T/repos/proj" -newer "$T/repos/proj/notes/status/adhoc-x.md" | wc -l)" = "$before" ]; ok "--peek writes nothing in the project" $?
+HOME=$T REPOS_DIR=$T/repos "$HERE/sessions.sh" --peek 2>/dev/null; [ $? = 2 ]; ok "--peek without a name is a usage error" $?
 echo "$fail failed"; [ "$fail" = 0 ]
