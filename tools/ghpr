@@ -176,7 +176,11 @@ def checks(args):
     for run in runs:
         print(f"{run['name']:40} {run['status']:12} {run['conclusion'] or ''}")
     if not runs:
+        age = (time.time() - int(git(args.repo, "show", "-s", "--format=%ct", sha))) / 60
         print(f"no check runs for {sha[:7]}")
+        if age >= 2:
+            print(f"none {age:.0f} min after the commit: the pull request's checks did not start; "
+                  "close and reopen it (`gh pr close N && gh pr reopen N`) to start them")
 
 
 def token_check(args):
