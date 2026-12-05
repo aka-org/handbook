@@ -96,6 +96,17 @@ beside it (the handbook checkout, `HANDBOOK_DIR`, by default
   `date '+%F %R %Z'`, never typed. A status file's time is checked by a
   hook. A usage figure is read from `tools/usage.sh` in the same turn,
   never estimated or carried from an earlier reading.
+- **Say a job has started only when it has.** Launch the command first
+  (its background id in hand), report second; otherwise say "next" and
+  start it before any other answer. If an owner question interrupts,
+  launch the promised job in the same turn as the answer.
+- **A time or duration** is a measurement or is called a guess. Sessions'
+  own estimates of their remaining work run long (hours for what took
+  minutes), so relay a measured duration of similar past units (status
+  file times, transcript times), or say it is a guess and likely long. A
+  measured duration names its kind: the session's working time (its turns,
+  minus waits on prompts and the owner) or wall time, which includes the
+  owner's idle time.
 - **A session started from a brief records its state, not messages**: a
   status file, event lines, the heavy-job slot ([sessions.md](sessions.md),
   "Recording state"). It asks the owner directly in its window.

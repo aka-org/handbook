@@ -293,7 +293,12 @@ The driver's side (who starts and stops, the launcher's forms) is in
   `state.sh event handoff` warns when the file is still over 6 KB).
   **The rule, concrete:** at a unit boundary, restart fresh when the
   context is 120k or more and a whole unit follows; for a short tail (a
-  merge, a deploy watch, a fix of a few steps) go on. 150k is the hard
+  merge, a deploy watch, a fix of a few steps) go on. State two answers
+  before choosing: does the next unit fit in the room left before 150k,
+  and is the current context of any use to it (a local cluster, replay
+  tools, URLs it needs)? Restart only when it does not fit and the context
+  is useless to it; a fresh start re-reads about 100k anyway. A threshold
+  alone is not the decision. 150k is the hard
   stop. It rests on one project's transcripts, 23 Nov - 2 Dec
   (relative cost, Opus prices): a request costs 11k at 50-75k of
   context, 16k at 100-125k, 21k at 150-175k and 32k from 200k; a fresh start

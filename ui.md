@@ -12,6 +12,15 @@ What a project's pages show, and its own components, are in its docs.
 
   Keep the exact number one tap away. A number that isn't compared stays
   text. Keep charts accurate: no bands or tiers the data doesn't support.
+- **Read through pictures and marks, not sentences.** Start a page from
+  sprites or icons, marks and colour; keep words for the hover or tap
+  box. Cut any fact shown twice, and make "what to focus on" obvious.
+  Prose rows "read like a log" and hide the comparison the page exists
+  for. Show mock-ups before building.
+- **A "tier list" is banded rows**: a row per grade (S, A, B, C, D, ...)
+  with every entity of that grade listed together in it, as pills or
+  sprites. Not a sortable table with a grade column; that is a ranking
+  or leaderboard, and the two terms are not interchangeable.
 - **Make every orderable list or chart sortable by the viewer**, by every
   figure that makes sense:
   - Column headers and the labels above chart parts are clickable. A

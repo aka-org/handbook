@@ -53,6 +53,21 @@
   decisions, reasoning) before asking for approval. The approval prompt
   is not a substitute for reading it.
 
+## Scoping a piece of backlog work
+
+Scope each piece the same way, before the brief:
+
+- **Start from the owner's concern in their words.**
+- **Gather everything already tracked on it** (decisions, the lessons
+  inbox, the plan, research, the backlog), each piece marked done, agreed
+  not built, proposed or untracked, with its source.
+- **A measurement older than the work it steers is unit 0**: re-measure,
+  and the owner picks from the result.
+- **One repository, one pull request**, numbered units, and a "Not in this
+  pass" list.
+- **Say where it lands and who does it** (role, model), and why.
+- **One question to start**, the brief already written.
+
 ## Skills
 
 - **A procedure run more than twice becomes a skill** (the project's
@@ -81,6 +96,12 @@
   directly.
 
 ## Review output
+
+- **A review set** (cases, teams or matchups for the owner to read) uses
+  items that several independent people used in official events, not one
+  person's or an unofficial event's, and stays short: a handful, not ten.
+  Reading a few cases can take the owner an hour. The project's docs say
+  how to pick them.
 
 - **Data shown "somewhere" for review** (a rendered table, a comparison)
   goes in a local file by default. Publish a page only when asked.

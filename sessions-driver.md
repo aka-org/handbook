@@ -97,6 +97,15 @@ nothing but the driver. A round:
    while the owner is still deciding earlier items loses the owner's
    track of them.
 
+   **Ask each decision with the question dialog**, not as a question
+   ending the reply: 2-4 options, the recommended one first and marked,
+   the dialog's note field for extra words (it costs no extra call). Write
+   the reply first (findings, state), then open one dialog at a time; it
+   stands on its own, since it may be all the owner sees. The cost: while
+   it is open the driver's watch event is queued until it closes, so do not
+   leave a dialog open on a question the owner may not see for a long
+   time; name that item in the reply and on the owner's list instead.
+
 These four launcher forms (`--detach`, `--stop`, `--list`, `--peek`) are the only
 ones the driver's role allows; the driver never stops or restarts itself
 (the launcher refuses a stop run from the window it targets).
