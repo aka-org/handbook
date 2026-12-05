@@ -19,12 +19,17 @@
 #   conflict  2     it cannot be merged: it conflicts with its base branch
 #                   (already so at the baseline, or turned so since)
 #   red       3     a check failed, cancelled or timed out that was not red at
-#                   the baseline (a required check red at the baseline also
-#                   counts); the detail names each, "required" or not
+#                   the baseline; the detail names each, "required" or not
 #   green     4     every check has finished without a failure and at least one
 #                   was pending or red at the baseline
 #   timeout   5     -t passed with none of the above
 #   error     6     five checks in a row failed to read the pull request
+#
+# A check already red at the baseline, required or not, is named once on the
+# "watching" line ("red at the start: ...") and then waited on: a blocked pull
+# request (a required check red until something else lands) stays watched, and
+# the watch ends at the merge, at a new red check, or when every check has
+# finished without a failure (a re-run that passes).
 #
 # A merge and a red check are also written to the project's event log
 # (state.sh event pr-merged / ci-red, detail "<repo>#<n> ..."), so the
@@ -95,10 +100,9 @@ while :; do
     case "$state" in MERGED) say merged "" 0 ;; CLOSED) say closed "without a merge" 1 ;; esac
     if [ -z "$base" ]; then
       base=1; base_red=$red; base_notok=$notok
-      echo "$(date '+%F %R %Z') $repo#$n watching: $state, $merge, $total checks, $notok not finished green"
+      at_start=$(grep . <<<"$red" | sed 's/^\(required\|optional\) \(.*\)/\2 (\1)/' | paste -sd, -)
+      echo "$(date '+%F %R %Z') $repo#$n watching: $state, $merge, $total checks, $notok not finished green${at_start:+, red at the start: $at_start}"
       [ "$merge" != CONFLICTING ] || say conflict "with its base branch" 2
-      req_red=$(grep '^required ' <<<"$red" | paste -sd, -)
-      [ -z "$req_red" ] || say red "${req_red//required /} (required)" 3
     else
       [ "$merge" != CONFLICTING ] || say conflict "with its base branch" 2
       new=$(grep -vxF -f <(printf '%s\n' "$base_red") <<<"$red" | grep . | sed 's/^\(required\|optional\) \(.*\)/\2 (\1)/' | paste -sd, -)
