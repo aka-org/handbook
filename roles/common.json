@@ -275,6 +275,8 @@
       "Bash({state} slot who)",
       "Bash({state} slot who *)",
       "Bash({state} claims)",
+      "Bash({state} status)",
+      "Bash({state} status *)",
       "Bash({state} release)",
       "Bash({state} claim *)",
       "Bash({state} slot run heavy -- {slot_job})",

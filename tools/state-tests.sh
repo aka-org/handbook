@@ -12,7 +12,11 @@
 # `watch` waits for a new event of its kinds only; claims clash on the same path, on a parent
 # or child path and on the same branch but not on a sibling path; a clash is
 # logged; `release` and a `stop` event free claims; a claim of a session that
-# is no longer live is dropped; `claim --wait` goes through after a release.
+# is no longer live is dropped; `claim --wait` goes through after a release;
+# `status` stamps Updated (keeping or replacing the rest of its line), sets or
+# inserts Waits on:, appends to a section's end or a new section, adds the
+# usage figures, writes another notes/ file with --file and refuses one
+# outside notes/ or a missing file.
 # Prints one line per case and exits 1 if any fails.
 #
 # Writes only under a mktemp directory, removed at exit. Needs util-linux flock.
@@ -120,4 +124,62 @@ STATE_LIVE_CMD="echo e" S --as e claims | grep -q $'^d\t'; rc=$?; [ $rc != 0 ]; 
 S --as f claim --branch bf zz >/dev/null
 ( sleep 1.5; S --as f release ) & S --as g claim --wait -w 10 --branch bg zz >/dev/null; rc=$?; wait
 [ $rc = 0 ]; check "claim --wait goes through after the release (exit $rc)" $?
+
+# status
+P=$T/repos/t; mkdir -p "$P/notes/status"; export REPOS_DIR=$T/repos
+F=$P/notes/status/s1.md
+cat > "$F" <<'EOF'
+# Status: s1
+
+Brief: b · worktree: w · branch: s1
+Updated: 2026-01-01 10:00 EET (old note)
+
+Waits on: nothing
+
+## Done
+- a
+  - a's detail
+
+## Usage
+
+## Waiting on the user
+
+## Next
+- n
+EOF
+cp "$F" "$T/s1.orig"
+now=$(date '+%F %R %Z')
+S --as s1 status >/dev/null; rc=$?
+[ $rc = 0 ] && grep -qx "Updated: $now (old note)" "$F"; check "status stamps Updated, keeping the rest of the line" $?
+S --as s1 status -m "unit 2 done" --waits "the owner" >/dev/null
+grep -qx "Updated: $now (unit 2 done)" "$F" && grep -qx "Waits on: the owner" "$F" && [ "$(grep -c '^Waits on:' "$F")" = 1 ]
+check "status -m replaces the note; --waits sets the one Waits on: line" $?
+S --as s1 status --add Done "b, commit 123" --add "Waiting on the user" "1. pick one" --add Next "m" >/dev/null
+d=$(sed -n '/^## Done/,/^## Usage/p' "$F")
+[ "$d" = "$(printf '## Done\n- a\n  - a'"'"'s detail\n- b, commit 123\n\n## Usage')" ]; check "status --add appends at the section's end, before its blank line" $?
+sed -n '/^## Waiting on the user/,/^## Next/p' "$F" | grep -qx -- '- 1. pick one' && [ "$(tail -2 "$F")" = "$(printf -- '- n\n- m')" ]
+check "status --add on an empty section and on the last one" $?
+S --as s1 status --add PRs "#3 x -- open" >/dev/null
+[ "$(tail -3 "$F")" = "$(printf '\n## PRs\n- #3 x -- open')" ]; check "status --add makes a missing section at the end" $?
+cat > "$T/usage" <<'EOF'
+#!/bin/bash
+case " $* " in
+  *" --flow "*) echo "s1: flow: 1 start(s), 9 calls, max 50k" ;;
+  *) printf 'SESSION FRESH-IN CACHE-WRITE CACHE-READ OUTPUT TURNS\ns1 (ab) 1 2 3 4 5\ns1 (cd) 1 2 3 4 5\ntotal 2 4 6 8 10\n' ;;
+esac
+EOF
+chmod +x "$T/usage"
+STATE_USAGE_CMD=$T/usage S --as s1 status --usage >/dev/null
+sed -n '/^## Usage/,/^## Waiting/p' "$F" | grep -qx -- "- $now: s1 (total) 2 fresh, 4 cache-write, 6 cache-read, 8 output, 10 turns; flow: 1 start(s), 9 calls, max 50k"
+check "status --usage adds the total and the flow line to ## Usage" $?
+printf '# Your list\n\nUpdated: 2026-01-01 10:00 EET. Only what waits on you.\n\n1. x\n' > "$P/notes/owner_list.md"
+S --as driver status --file "$P/notes/owner_list.md" >/dev/null
+grep -qx "Updated: $now. Only what waits on you." "$P/notes/owner_list.md"; check "status --file stamps another notes/ file" $?
+printf 'Updated: x\n' > "$T/outside.md"; cp "$T/outside.md" "$T/outside.orig"
+S --as driver status --file "$T/outside.md" 2>/dev/null; rc=$?
+[ $rc = 2 ] && cmp -s "$T/outside.md" "$T/outside.orig"; check "status --file outside notes/ is refused, the file unchanged (exit $rc)" $?
+S --as nobody status 2>/dev/null; rc=$?; [ $rc = 2 ]; check "status with no status file exits 2" $?
+cp "$T/s1.orig" "$F"; sed -i '/^Waits on:/d' "$F"
+S --as s1 status --waits "job x" >/dev/null
+[ "$(sed -n '/^Updated:/{n;n;p}' "$F")" = "Waits on: job x" ]; check "status --waits inserts the line after Updated: when there is none" $?
 exit $fail

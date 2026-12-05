@@ -46,6 +46,20 @@
 #                                       --wait waits for the other claim to go
 #   release                             drop this session's claims
 #   claims | tail [N]                   list the claims | the last N events
+#   status [--file F] [-m NOTE] [--waits TEXT] [--add SECTION TEXT]... [--usage]
+#                                       write the session's status file
+#                                       (<main checkout>/notes/status/<session>.md)
+#                                       in one call: `Updated:` becomes the
+#                                       time now (`date '+%F %R %Z'`), the rest
+#                                       of its line kept, or " (NOTE)" with -m;
+#                                       --waits sets the `Waits on:` line;
+#                                       --add appends "- TEXT" to the end of
+#                                       "## SECTION" (made at the end when
+#                                       missing); --usage adds the usage.sh
+#                                       --tokens and --flow --line figures to
+#                                       "## Usage". --file F writes another file
+#                                       under the project's notes/ instead (the
+#                                       driver's owner_list.md, decisions_*.md)
 #
 # Everything lives in <STATE_DIR>/<PROJECT>/coord/ (tools/config.sh; PROJECT is
 # the main checkout's directory name, so any worktree gives the same one):
@@ -60,7 +74,9 @@
 # command in tests: it prints one session name per line). Granting nothing:
 # state records facts; it never approves a permission, merge or deploy.
 # Exit: 0 ok, 2 usage, 3 clash, 75 timed out.
-# Reads and writes only under the state directory. Needs util-linux flock.
+# Reads and writes under the state directory, and `status` one file under the
+# project's notes/ (its main checkout, else REPOS_DIR/PROJECT). Needs util-linux
+# flock. STATE_USAGE_CMD replaces tools/usage.sh in tests.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 # shellcheck disable=SC1091
@@ -248,5 +264,71 @@ print("%s: %s -- %s" % (d.get("tool_name", "?"), " ".join(str(what).split())[:16
     done
     ;;
   tail) tail -n "${1:-20}" "$LOG" ;;
+  status)
+    main=$REPOS_DIR/$PROJECT
+    [ -n "${top:-}" ] && [ "$(basename "$top")" = "$PROJECT" ] && main=$top
+    file=""; note=""; has_note=0; waits=""; has_waits=0; adds=""; usage=0
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --file) [ $# -ge 2 ] || die "--file needs a file"; file=$2; shift 2 ;;
+        -m) [ $# -ge 2 ] || die "-m needs a note"; note=$(oneline "$2"); has_note=1; shift 2 ;;
+        --waits) [ $# -ge 2 ] || die "--waits needs a text"; waits=$(oneline "$2"); has_waits=1; shift 2 ;;
+        --add) [ $# -ge 3 ] || die "--add needs a section and a text"
+               adds+="$(oneline "$2")"$'\t'"$(oneline "$3")"$'\n'; shift 3 ;;
+        --usage) usage=1; shift ;;
+        *) die "status: unknown argument $1" ;;
+      esac
+    done
+    if [ -z "$file" ]; then
+      [ "$me" != unknown ] || die "status: no session name (--as, STATE_SESSION or a tmux window)"
+      file=$main/notes/status/$me.md
+    fi
+    [ -f "$file" ] || die "status: no file $file"
+    real=$(realpath "$file"); notes=$(realpath -m "$main/notes")
+    case "$real" in "$notes"/*) ;; *) die "status: $file is not under $notes" ;; esac
+    if [ "$usage" = 1 ]; then
+      ucmd=${STATE_USAGE_CMD:-$HERE/usage.sh}
+      tok=$($ucmd --tokens --project "$main" "$me" 2>/dev/null | awk 'NR > 1 && NF >= 6 { l = $0 } END { print l }')
+      flow=$($ucmd --tokens --flow --line --project "$main" "$me" 2>/dev/null | head -1)
+      [ -n "$tok" ] || die "status: usage.sh printed no figures for $me"
+      # The last row (the total when there are several conversations):
+      # NAME [(id)] FRESH CACHE-WRITE CACHE-READ OUTPUT TURNS.
+      line=$(awk -v who="$me" '{ n = NF; printf "%s %s fresh, %s cache-write, %s cache-read, %s output, %s turns", ($1 == "total" ? who " (total)" : who), $(n-4), $(n-3), $(n-2), $(n-1), $n }' <<<"$tok")
+      [ -n "$flow" ] && line+="; ${flow#"$me": }"
+      adds+="Usage"$'\t'"$(now): $line"$'\n'
+    fi
+    tmp=$(mktemp "$file.XXXX") || exit 1
+    NOW=$(now) NOTE=$note HAS_NOTE=$has_note WAITS=$waits HAS_WAITS=$has_waits ADDS=$adds \
+      HAS_W_LINE=$(grep -c '^Waits on:' "$file") awk '
+      BEGIN {
+        n = split(ENVIRON["ADDS"], a, "\n")
+        for (i = 1; i <= n; i++) if (a[i] != "") { t = index(a[i], "\t"); sec = substr(a[i], 1, t - 1)
+          add[sec] = add[sec] "- " substr(a[i], t + 1) "\n"; order[++k] = sec }
+      }
+      function flush(   s) { if (cur != "" && (cur in add)) { printf "%s", add[cur]; delete add[cur] } }
+      function blanks() { printf "%s", held; held = "" }
+      /^Updated:/ && !u {
+        u = 1; rest = $0
+        if (!sub(/^Updated: *[0-9]+-[0-9]+-[0-9]+ [0-9]+:[0-9]+ [A-Za-z0-9+-]+/, "", rest)) rest = ""
+        if (ENVIRON["HAS_NOTE"] == 1) rest = " (" ENVIRON["NOTE"] ")"
+        blanks(); print "Updated: " ENVIRON["NOW"] rest
+        if (ENVIRON["HAS_WAITS"] == 1 && ENVIRON["HAS_W_LINE"] == 0) { print ""; print "Waits on: " ENVIRON["WAITS"] }
+        next
+      }
+      /^Waits on:/ && !w && ENVIRON["HAS_WAITS"] == 1 { w = 1; blanks(); print "Waits on: " ENVIRON["WAITS"]; next }
+      /^## / { flush(); blanks(); cur = substr($0, 4); print; next }
+      /^[ \t]*$/ { held = held $0 "\n"; next }
+      { blanks(); print }
+      END {
+        flush(); blanks()
+        if (ENVIRON["HAS_WAITS"] == 1 && !u && ENVIRON["HAS_W_LINE"] == 0) { print ""; print "Waits on: " ENVIRON["WAITS"] }
+        for (i = 1; i <= k; i++) if (order[i] in add) { printf "\n## %s\n%s", order[i], add[order[i]]; delete add[order[i]] }
+      }' "$file" > "$tmp" && cat "$tmp" > "$file"; rc=$?
+    rm -f "$tmp"
+    [ "$rc" = 0 ] || die "status: could not write $file"
+    grep -m1 '^Updated:' "$file" || echo "status: $file has no Updated: line (left as is)"
+    [ "$has_waits" = 1 ] && grep -m1 '^Waits on:' "$file"
+    [ -n "$adds" ] && printf '%s' "$adds" | cut -f1 | sort -u | sed 's/^/added to: ## /'
+    exit 0 ;;
   *) die "unknown command $cmd" ;;
 esac
