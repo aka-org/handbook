@@ -78,8 +78,43 @@ M MERGEABLE
 C red required ci
 EOF
 event_ "a red check writes a ci-red event" "event ci-red aka-org/x#7 ci (required)"
-case_ "a required check red at the baseline" 3 "red ci (required)" <<'EOF'
+case_ "a required check red at the baseline is waited on: a re-run that passes is green" 4 "green all 1 checks" <<'EOF'
 S OPEN
+M MERGEABLE
+C red required ci
+--
+S OPEN
+M MERGEABLE
+C pending required ci
+--
+S OPEN
+M MERGEABLE
+C ok required ci
+EOF
+case_ "a required check red at the baseline is named once on the watching line" 5 "timeout" -t 0 <<'EOF'
+S OPEN
+M MERGEABLE
+C red required ci
+EOF
+if grep -qF "red at the start: ci (required)" <<<"$out"; then pass=$((pass + 1)); echo "ok    the watching line names it"
+else fail=$((fail + 1)); echo "FAIL  the watching line lacks 'red at the start': $out"; fi
+case_ "a baseline red required check, then another turns red" 3 "red lint (required)" <<'EOF'
+S OPEN
+M MERGEABLE
+C red required ci
+C pending required lint
+--
+S OPEN
+M MERGEABLE
+C red required ci
+C red required lint
+EOF
+case_ "a baseline red required check, then merged" 0 "merged" <<'EOF'
+S OPEN
+M MERGEABLE
+C red required ci
+--
+S MERGED
 M MERGEABLE
 C red required ci
 EOF
