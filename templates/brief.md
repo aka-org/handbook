@@ -13,8 +13,9 @@ off `main`; first check that `main` still works (the area's check, or a
 quick look at a page). Keep your status file (the handbook's
 `templates/status.md`) current after each step: the driver reads it and
 collects "Waiting on the user".
-**Record state, don't message** (sessions.md, "Recording state"): status file
-after each unit; `tools/state.sh event` for a merge, a release, your stop, a
+**Record state, don't message** (sessions.md, "Recording state"): message
+the driver only when you wait on the owner, stop, or finish ("Done when");
+a unit's end goes in the status file; `tools/state.sh event` for a merge, a release, your stop, a
 blocked command (the detail in a file: `event blocked-command --file F`; auto
 mode's refusals log themselves) or a clash; `state.sh claim` at the start
 of a unit; heavy jobs through `state.sh slot run heavy --`. Ask the owner in
