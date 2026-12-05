@@ -77,8 +77,8 @@ one) all carry the same name.
    context, so: reads that don't depend on each other (several files,
    greps, `gh pr view`s) go in one request, as parallel tool calls or one
    compound command; and a wait on a job, a build or CI is one background
-   watch that ends when the thing does (`pr-watch.sh`, an open-ended
-   until-loop on the job's status), never repeated checks. Measured 30 Nov -
+   wait that ends when the thing does (`tools/wait.sh`, "Waiting" below),
+   never repeated checks. Measured 30 Nov -
    2 Dec (2,216 requests): 965 were a single read-only call and 218 runs of
    two or more such calls followed each other, at most 21% of the requests
    if all merged (the real saving is lower, since some reads depend on the
@@ -87,13 +87,35 @@ one) all carry the same name.
 7. **Design talk happens in your window**, with the owner. The driver
    doesn't relay design.
 
+## Waiting
+
+One way to wait on a pull request, a job or a build:
+`~/repos/handbook/tools/wait.sh pr [-R <owner>/<repo>] <n> [--until merged] |
+job <name> | build <id>`, as a background Bash command. It reads every 60 s,
+costs no turn until it exits, and exits only on what needs action: a job
+Complete or Failed, a build's end (an approval pending is waited through),
+a pull request's merge, close, conflict, red check or green. It writes the
+status file's `Waits on:` line itself when it starts, and sets it to
+`nothing (last wait: <its line>)` when it ends, so the session does not
+write either. `--until merged` is for a pull request already waiting on the
+owner's merge: green is written to the status file only, and the wait wakes
+the session on red, merge or close.
+
+- **A background shell for a single "done"**, a Monitor only for a stream
+  of separate lines that each need a look (a log being tailed). Two waits
+  on one event are two wakes at full context.
+- **The stop guard** (`tools/pr-guard.py`) refuses an end of turn, once,
+  while the `Waits on:` line names a job, a build, CI or `#<n>` that no
+  running wait covers, or while the turn's last message promises to act on
+  something's end ("I'll record whether it completes") and no wait runs.
+
 ## The merge watch
 
 After opening its pull request, a session runs
-`~/repos/handbook/tools/pr-watch.sh <n>` (from its worktree, or with `-R
-<owner>/<repo>`) as a background Bash command. It checks the pull request
-every 60 s and costs no turn until something changes; then it prints one line
-and exits, and the session acts on the line's kind:
+`~/repos/handbook/tools/wait.sh pr <n>` (from its worktree, or with `-R
+<owner>/<repo>`) as a background Bash command; it runs `tools/pr-watch.sh`,
+whose lines it passes on. It prints one line and exits when something
+changes, and the session acts on the line's kind:
 
 - **`merged`**: bring the repository's main checkout up to date (`git -C
   <main checkout> pull --ff-only`, only when it is clean and on `main`: the
@@ -111,8 +133,9 @@ and exits, and the session acts on the line's kind:
   check already there at the start is not reported twice: the watch names
   it once on its "watching" line, then waits for a change, so a pull request
   blocked on a required check stays watched).
-- **`green`**: note "CI green, waiting on the merge" in the status file and
-  start the watch again.
+- **`green`**: ask the owner for the merge and start `wait.sh pr <n>
+  --until merged`; it writes the wait on the merge to the status file and
+  wakes the session only on red, merge or close.
 - **`closed`**: ask the owner whether the work is dropped or moves on.
 - **`timeout`** (8 hours by default, `-t`): record a `note` event, write
   "waiting on the merge" in the status file and stop; the cleanup goes to a
@@ -123,7 +146,7 @@ A background command, not a Monitor: a Monitor ends after at most 30 minutes
 and each restart is a turn that re-reads the whole context. "Background"
 means the Bash tool's `run_in_background`, which tracks the command and wakes
 the session when it exits; never a trailing `&` (untracked: the merge's line
-wakes no one). A hook in every role (`tools/bg-check.py`) refuses
+wakes no one). A hook in every role (`tools/bg-check.py`) refuses `wait.sh`,
 `pr-watch.sh` and `state.sh watch` / `wait` ending in `&`; the same holds for
 every wait command in this page.
 
@@ -131,10 +154,10 @@ The watch is started by hooks, not memory. `tools/pr-guard.py`, in every
 role, does three things:
 
 - **After a pull request opens** (a Bash command that ran `ghpr open` or `gh
-  pr create` and printed its URL), it adds the exact `pr-watch.sh -R ...`
+  pr create` and printed its URL), it adds the exact `wait.sh pr -R ...`
   command to start.
 - **At a stop**, it refuses once while one of the session's open pull
-  requests has no `pr-watch.sh` running under the session's `claude`
+  requests has no `pr-watch.sh` (which `wait.sh pr` runs) running under the session's `claude`
   process. It names the pull request and the command.
 - **At a start** (a fresh start or a resume), it lists the session's open
   pull requests that have no watch, with the command for each. A restart
@@ -150,7 +173,7 @@ started it.
 comments, up to seven days, a turn for each), starts only from a line the
 owner types: a session cannot start it. The owner types it in a session's
 window instead of the session's own watch when a pull request will take
-review comments over days. The session then runs no `pr-watch.sh` of its
+review comments over days. The session then runs no `wait.sh pr` of its
 own, and names the pull request on its `Waits on:` line (`/steward watches
 #<n>`), so the stop guard lets it go (the guard accepts the line only when
 it says `/steward`, a restart or a hand-off).
@@ -163,7 +186,7 @@ it says `/steward`, a restart or a hand-off).
   steps.
 - **At a restart** (a handoff, a budget stop), the status file's `Waits
   on:` line names each open pull request and its watch command:
-  `Waits on: the merge of handbook #31 (~/repos/handbook/tools/pr-watch.sh
+  `Waits on: the merge of handbook #31 (~/repos/handbook/tools/wait.sh pr
   -R aka-org/handbook 31)`. Naming it there lets the stop guard pass, but
   only a line that says "restart", "handoff" or "handed to" (or `/steward`):
   a session that still runs keeps its own watch, and the guard refuses a
@@ -289,7 +312,7 @@ The driver's side (who starts and stops, the launcher's forms) is in
      which is trimmed.
   4. No background shell or task running: stop every watcher, poll, dev
      server or job tail you started, and name any still needed in the
-     status file with how to restart it (a dev server; a `pr-watch.sh`
+     status file with how to restart it (a dev server; a `wait.sh`
      goes on the `Waits on:` line, "Who owns a pull request"). A session with a
      background task makes Claude Code ask "exit anyway?", and the
      launcher's `--stop` then refuses. A server the owner reviews runs in
