@@ -110,6 +110,7 @@ it.
 | [sessions-driver.md](sessions-driver.md) | the driver's round, the launcher, who is waiting, rights per role (not imported; the driver's brief names it) |
 | [github.md](github.md) | the organisation's GitHub setup by hand: the automation App, merging and rulesets, the steps for a new repository (not imported: read when needed) |
 | [repos.md](repos.md) | the repositories in `~/repos`: what each is, its project, active or not (not imported: read when needed) |
+| [BACKLOG.md](BACKLOG.md) | the handbook's own open work, labelled as `planning.md` says (not imported: read when planning) |
 | [templates/](templates/) | a session's brief and status file |
 | [claude/settings.json](claude/settings.json) | the shared part of `~/.claude/settings.json` |
 | [workstation.md](workstation.md) | every file the setup needs outside the repositories (keys, tokens, logins, tmux, `cs`, timers): owner, mode, check, how to recreate; `tools/workstation-check.sh` reads its table |

@@ -22,6 +22,17 @@
   - Bad: "Investigate monitoring for this scenario".
   - Good: "Alert when the API returns more than 1% errors for 10
     minutes".
+- **Label every item** at the end of its title, so the owner can plan
+  from the file: `owner` (needs the owner's judgement: a pick, a mock-up
+  or page to review, a reading to judge, money, an account) or `solo` (a
+  session builds and ships it with only the owner's merge and approvals);
+  `defined` (says what to build and how to check it is done) or `idea`
+  (needs scoping first).
+  - Example: `- **Alert on the API's error rate.** `solo` `defined``.
+  - A session that adds an item labels it.
+  - A session that closes updates its items (removed, cut, relabelled) and
+    the backlog's priority list, in the same pull request.
+- **The handbook's own open work** is its `BACKLOG.md`, kept the same way.
 
 ## Phases and briefs
 
