@@ -36,6 +36,21 @@ removed; the rule it made is the record. How the labels are kept true:
   reset, not saved. Into `sessions-driver.md`, "The owner's practice": the
   week's split, the Friday-morning check, and what is queued to absorb a
   reserve. Needs the owner's split.
+- **The cost of a unit and of a backlog item, measured** `solo` `defined`
+  (owner, 9 Dec 2026). Today `tools/usage.sh --tokens NAME` gives a
+  session's tokens summed over its fresh restarts (R-readings, 9 Dec: three
+  starts, 436 turns, 48.7M cache-read, 0.64M cache-write, 0.20M output), but
+  nothing gives the cost per unit or per backlog item, and nothing turns
+  tokens into a share of the weekly limit. Build: (1) a per-unit split of a
+  session's transcripts (at its commits or its status file's unit lines),
+  summed across its fresh restarts; (2) a tokens-to-weekly-% calibration
+  fitted from `usage.sh`'s week readings against the weighted tokens of the
+  same stretches (marked as a fit, with its error); (3) one ledger row per
+  unit at a session's end (date, session, backlog item(s), what was done in
+  a line, kind, tokens, weekly %), in the project's notes. Use: sizing items
+  from the ledger's medians by kind, so the owner can say "plan 15% of the
+  week" and the driver picks the items that fit. Done when the ledger holds
+  a week of sessions and the driver's Friday plan uses it.
 
 ## Tools
 
