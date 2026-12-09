@@ -33,6 +33,11 @@
   - A session that closes updates its items (removed, cut, relabelled) and
     the backlog's priority list, in the same pull request.
 - **The handbook's own open work** is its `BACKLOG.md`, kept the same way.
+- **A session writes its backlog lines and its lessons once, at its end**
+  (the backlog lines in its pull request's backlog commit, the lessons in
+  `notes/lessons/<name>.md`), keeping them to itself while it runs; the
+  driver collects them in one pass when the session is done
+  ([sessions.md](sessions.md), handoff checklist).
 
 ## Phases and briefs
 
@@ -53,7 +58,7 @@
   - list each procedure of the phase that ran more than twice and has no
     skill yet, as a candidate (the backlog or the next brief);
   - read the project's memory index for memories to move into docs.
-  - read `notes/lessons_inbox.md` (the sessions' lessons, sessions.md's
+  - read `notes/lessons_inbox.md` (the lessons of sessions that are done, sessions.md's
     handoff checklist) with the owner, if the weekly review has not: each
     line is adopted (with where), watched or dropped.
 - **The next brief**: written out in the final reply, ready to paste, and

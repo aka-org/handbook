@@ -323,8 +323,11 @@ The driver's side (who starts and stops, the launcher's forms) is in
      pull request is open.
   2. The status file written (`Updated` at or after the handoff), under 6 KB,
      history archived.
-  3. Lessons for this stretch appended to `notes/lessons/<name>.md`: at most
-     five, only what cost something, each as what happened (with the time,
+  3. Lessons for this stretch appended to `notes/lessons/<name>.md`, once,
+     at the session's end (a session that runs on for a week appends them
+     weekly; the backlog lines it found are written once too, in its pull
+     request's backlog commit, and while it runs it keeps both to itself):
+     at most five, only what cost something, each as what happened (with the time,
      commit or file), its cost, its cause (rule missing, rule there but
      missed, tool gap, brief or plan wrong, source changed under us, went
      well) and the fix with the file it goes in. Never in the status file,
