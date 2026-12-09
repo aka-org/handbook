@@ -33,6 +33,15 @@
   - **Verify**: how to see it worked.
   - **Related**: where the reasons are written down.
 
+## Republishes
+
+- **Grouped, not one per fix.** A version run, a production job run by
+  hand out of schedule, or any other republish of published data covers
+  several fixes at once.
+- **A fix that needs one** is built and measured in a pull request left
+  open until the owner calls a grouped run. The scheduled job then runs
+  on its schedule; a manual run is the owner's choice, never the default.
+
 ## Expected events
 
 - **Something expected at a time** (a job's run, a post, a certificate's
