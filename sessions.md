@@ -269,6 +269,15 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
 - **Weekly practice figures**: `tools/practice-figures.py --project <main checkout> --since <Monday>` prints, per day and per session, the cost per request, the share of cost at 120k and 150k or more, full cache re-writes, tool calls per request, runs of read-only requests and polls (weights are an assumption, named in its docstring); then a "repeated requests" table (per kind of call: calls, sessions, runs of the same kind in a row, the requests a merge would save, their median context) and the count of Edit calls refused for want of a Read: the candidates for the next script, skill step or allow rule. The driver runs it for the Friday lessons review, before and after a change of practice.
 - **Usage**: at each stop, `state.sh status --usage` adds both lines below
   to "## Usage". By hand: the line `tools/usage.sh --tokens --project <main checkout> <name>` prints, and the line `tools/usage.sh --tokens --flow --line --project <main checkout> <name>` prints (fresh-start cost, the context at each unit's end, handoff and stop, cold resumes, ticks, calls past the break-even line). The driver's weekly table is `usage.sh --tokens --flow --since <Monday>`; its closing lines state the rule it tests ([sessions-driver.md](sessions-driver.md), "When a unit's end should fall").
+- **The cost ledger**: at its end, with its lessons, a session adds one
+  row per unit of its brief to the project's `notes/cost_ledger.md`: date,
+  session, unit, backlog item(s), what was done in a line, kind, weighted
+  tokens, week %. `tools/usage.sh --tokens --units --project <main
+  checkout> <name>` prints the session's parts (a part ends at each commit
+  and each status note, summed across fresh restarts and sub-agents) with
+  their weighted tokens and week %; a unit's row adds up its parts. The
+  week % is a fit (`usage.sh --tokens --fit`, about +-6%), not a reading.
+  The file's header names the kinds and the weights; it is never archived.
 
 ## Starting, stopping, resuming
 

@@ -413,6 +413,16 @@ What costs the plan's usage, measured on this workstation's transcripts
   worker holds on purpose, would start sessions without the owner's ask and
   could cut a session with an uncommitted worktree. A handoff goes through
   the driver, or the owner's `cs --fresh NAME`.
+- **The Friday plan is sized from the cost ledger** (the project's
+  `notes/cost_ledger.md`, one row per unit, [sessions.md](sessions.md),
+  "The status file"). When the owner says "plan N% of the week", the
+  driver sizes each queued item by its units' kinds, at the ledger's
+  median week % per kind (a unit of a kind not yet in the ledger: the
+  median of all rows, called a guess), and picks the items that fit in N.
+  The week % is a fit
+  (`usage.sh --tokens --fit`: weighted tokens per point of the week,
+  three weeks of 23 Nov - 10 Dec at 1.10-1.24M per point); the driver
+  says so, and checks `usage.sh` at each session's end against the plan.
 - **Questions to sessions are numbered**, so each answer names its number.
 - **Checks of production** run as the project's scheduled checks
   (operations.md, "Expected events"), never as an agent's loop.

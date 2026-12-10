@@ -54,7 +54,9 @@
   - write what isn't recorded there, or into the backlog if still open;
   - archive the note outside the repository, and point anything citing it
     at the doc instead;
-  - only the next phase's brief stays;
+  - only the next phase's brief stays, and the cost ledger
+    (`notes/cost_ledger.md`, [sessions.md](sessions.md), "The status
+    file"), which runs across phases;
   - list each procedure of the phase that ran more than twice and has no
     skill yet, as a candidate (the backlog or the next brief);
   - read the project's memory index for memories to move into docs.
