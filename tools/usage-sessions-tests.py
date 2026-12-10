@@ -100,10 +100,10 @@ with tempfile.TemporaryDirectory() as d:
     tok = {}
     for f in u.with_subagents(str(p1)) + u.with_subagents(str(p2)):
         tok.update(u.read_responses(f, None, None))
-check("units end at commits that succeeded, across starts", [x["ends"] for x in us] == [["engine: do one thing"], ["web: and another"], []])
-check("a unit open at a restart runs on into the next start", [x["sums"][4] for x in us] == [4, 3, 1] and us[1]["starts"] == 1)
-check("a sub-agent's response is charged to the unit open at its time", us[1]["sums"][2] == 1000 + 5000 + 2000)
-check("a status note names its unit", us[0]["notes"] == ["unit 1 started"])
+check("parts end at status notes and at commits that succeeded, across starts",
+      [x["ends"] for x in us] == [["status: unit 1 started"], ["engine: do one thing"], ["web: and another"], []])
+check("a part open at a restart runs on into the next start", [x["sums"][4] for x in us] == [2, 2, 3, 1] and us[2]["starts"] == 1)
+check("a sub-agent's response is charged to the part open at its time", us[2]["sums"][2] == 1000 + 5000 + 2000)
 check("the units add up to --tokens", [sum(x["sums"][i] for x in us) for i in range(4)] == [sum(v[i] for v in tok.values()) for i in range(4)])
 check("the weights: a 1-hour cache write at 2, a read at 0.1, output at 5", u.weighted([1, 500, 1000, 10, 500]) == 1 + 1000 + 100 + 50)
 check("a commit's subject from -m, -am, -F - and a written -F file",
