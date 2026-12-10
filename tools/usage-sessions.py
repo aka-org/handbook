@@ -26,11 +26,19 @@ repeated on each; a response is counted once, by its `message.id`, with
 the largest value each field reached (the final block carries the
 complete output count). "Fresh input" is `input_tokens` (not read from or
 written to the cache), "cache-write" is `cache_creation_input_tokens`,
-"cache-read" is `cache_read_input_tokens`. Sub-agent responses written
-into the same transcript are included. The plan's 5-hour and weekly
-percentages (tools/usage.sh) are the subscription's own and cannot be
-derived from these tokens: cache reads and writes are weighed
-differently, and the weights are not in the transcripts.
+"cache-read" is `cache_read_input_tokens`. Sub-agent responses are
+included: they are in `<session id>/subagents/*.jsonl` beside the
+transcript. The plan's 5-hour and weekly percentages (tools/usage.sh) are
+the subscription's own; the weights it gives cache reads, cache writes and
+output are not in the transcripts, so a weekly share is a fit (--fit), not
+a reading.
+
+--units NAME... prints instead each named session's usage split into
+units, a unit ending at each commit that succeeded, summed across the
+session's fresh restarts and its sub-agents (`read_units`): per unit the
+times, calls, the four token counts, a weighted total (`weighted`: the
+API's price ratios, an assumption) and the commit subjects and status-file
+notes that name it. The units add up to the session's --tokens figures.
 
 --prompts prints instead the tokens each prompt caused (the calls from one
 prompt to the next, each call's input + cache-write + cache-read), the
@@ -93,7 +101,208 @@ def read_responses(path: str, since, until) -> dict:
     return seen
 
 
-COLD_GAP_MIN = 60       # the cache's lifetime: a call after a longer gap re-writes the context
+def with_subagents(path: str) -> list[str]:
+    """A transcript and its sub-agents' transcripts: a sub-agent's responses are
+    written to `<session id>/subagents/agent-*.jsonl` beside the session's own
+    `<session id>.jsonl`, not into it."""
+    return [path] + sorted(glob.glob(os.path.join(path[:-6], "subagents", "*.jsonl")))
+
+
+# Cost weights, relative to one fresh input token: an ASSUMPTION, the API's
+# price ratios (cache read 0.1, cache write 1.25 for the 5-minute cache and 2
+# for the 1-hour one, output 5). The plan's own weights are not published;
+# --fit tests how well these track its weekly percentage.
+W_IN, W_CW_5M, W_CW_1H, W_CR, W_OUT = 1.0, 1.25, 2.0, 0.1, 5.0
+SUBJECT_M = re.compile(r"""\s-m\s+(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+))""")
+SUBJECT_F = re.compile(r"\s-F\s+(\S+)")
+STATUS_NOTE = re.compile(r"""\bstatus\b[^\n]*?\s-m\s+(?:"((?:[^"\\]|\\.)*)"|'([^']*)')""")
+
+
+def weighted(v: list[int]) -> float:
+    """One response's cost in fresh-input-token units: v is fresh input,
+    cache-write, cache-read, output, and the 1-hour part of the cache-write."""
+    return v[0] * W_IN + (v[1] - v[4]) * W_CW_5M + v[4] * W_CW_1H + v[2] * W_CR + v[3] * W_OUT
+
+
+def shell_words(text: str) -> list[str]:
+    """`text` split into words up to the end of its first command (an unquoted
+    `&&`, `||`, `;`, `|` or newline), quotes removed; a quoted word keeps its
+    newlines. Enough of the shell's quoting to read a commit's arguments."""
+    words, cur, quote, i, has = [], "", None, 0, False
+    while i < len(text):
+        c = text[i]
+        if quote:
+            if c == quote:
+                quote = None
+            elif c == "\\" and quote == '"' and i + 1 < len(text) and text[i + 1] in '"\\$`':
+                i += 1; cur += text[i]
+            else:
+                cur += c
+        elif c in "\"'":
+            quote, has = c, True
+        elif c in " \t":
+            if cur or has:
+                words.append(cur)
+            cur, has = "", False
+        elif c in ";&|\n":
+            break
+        else:
+            cur += c
+        i += 1
+    if cur or has:
+        words.append(cur)
+    return words
+
+
+def commit_subjects(cmd: str, written: dict) -> list[str]:
+    """The subject of each `git commit` in a Bash command: from `-m` (also
+    `-am`, and `-m "$(cat <<EOF ...)"`), from a heredoc fed to `-F -`, or
+    from a file given to `-F` that the session wrote with the Write tool
+    (`written`: path -> content)."""
+    out = []
+    for m in COMMIT.finditer(cmd.split("<<")[0]):
+        words = shell_words(cmd[m.end():])
+        subj = None
+        for i, w in enumerate(words[:-1]):
+            if re.fullmatch(r"-[a-zA-Z]*m", w) or w == "--message":
+                subj = re.sub(r"^\$\(cat <<-?\s*\S+\n", "", words[i + 1])
+                break
+            if w in ("-F", "--file"):
+                f = words[i + 1]
+                if f == "-":
+                    body = cmd.split("<<", 1)[1].split("\n", 1) if "<<" in cmd else []
+                    subj = body[1] if len(body) > 1 else None
+                else:
+                    subj = written.get(os.path.expanduser(f)) or f"(-F {f})"
+                break
+        if subj is None:
+            subj = "(amend)" if "--amend" in words else "?"
+        out.append(subj.strip().split("\n")[0])
+    return out
+
+
+def read_units(paths: list[str]) -> list[dict]:
+    """A session's usage split into units: a unit ends at each `git commit`
+    whose result is not an error (a commit the check refused ends nothing).
+    `paths` are the session's transcripts, one per fresh start, read in
+    order of their first record: a unit open at a restart runs on into the
+    next start, so a restart's re-reading is charged to the unit it serves.
+    Sub-agent responses are charged to the unit open at their time. Each
+    response is counted once (its largest values), in the unit where it
+    first appears, so the units add up to --tokens. Each unit carries the
+    commit subjects that end it and the status-file notes (`state.sh status
+    -m`) written in it."""
+    def first_ts(p):
+        with open(p) as fh:
+            for line in fh:
+                try:
+                    ts = json.loads(line).get("timestamp")
+                except ValueError:
+                    continue
+                if ts:
+                    return ts
+        return "9999"
+    events = []      # (time, seq, kind, payload)
+    seq = 0
+    for path in sorted((p for p in paths if os.path.exists(p)), key=first_ts):
+        files = with_subagents(path)
+        for fi, f in enumerate(files):
+            pending: dict = {}
+            written: dict = {}
+            with open(f) as fh:
+                for line in fh:
+                    try:
+                        rec = json.loads(line)
+                    except ValueError:
+                        continue
+                    ts, msg = rec.get("timestamp"), rec.get("message")
+                    if not ts or not isinstance(msg, dict):
+                        continue
+                    when = parse_time(ts)
+                    seq += 1
+                    if rec.get("type") == "assistant" and "usage" in msg:
+                        use = msg["usage"]
+                        v = [int(use.get(x) or 0) for x in FIELDS]
+                        v.append(int((use.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0))
+                        events.append((when, seq, "call", (msg.get("id") or rec.get("uuid"), v)))
+                        if fi:
+                            continue          # a sub-agent's commits and notes are not the session's
+                        for b in msg.get("content") or []:
+                            if not isinstance(b, dict) or b.get("type") != "tool_use":
+                                continue
+                            inp = b.get("input") or {}
+                            if b.get("name") == "Write" and isinstance(inp.get("content"), str):
+                                written[inp.get("file_path")] = inp["content"]
+                            cmd = inp.get("command")
+                            if b.get("name") != "Bash" or not isinstance(cmd, str):
+                                continue
+                            head = re.split(r"<<-?\s*['\"]?\w+", cmd)[0]
+                            if COMMIT.search(head):
+                                pending[b.get("id")] = commit_subjects(cmd, written)
+                            for n in STATUS_NOTE.finditer(head):
+                                if "state.sh" in head:
+                                    events.append((when, seq, "note", n.group(1) if n.group(1) is not None else n.group(2)))
+                    elif rec.get("type") == "user" and not fi and isinstance(msg.get("content"), list):
+                        for b in msg["content"]:
+                            if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("tool_use_id") in pending:
+                                subj = pending.pop(b["tool_use_id"])
+                                if not b.get("is_error"):
+                                    events.append((when, seq, "cut", subj))
+            if fi == 0:
+                events.append((parse_time(first_ts(path)), -1, "start", path))
+    events.sort(key=lambda e: (e[0], e[1]))
+    units = [{"calls": {}, "ends": [], "notes": [], "start": None, "end": None, "starts": 0}]
+    where: dict = {}
+    for when, _, kind, payload in events:
+        u = units[-1]
+        if kind == "start":
+            u["starts"] += 1
+        elif kind == "note":
+            u["notes"].append(payload)
+        elif kind == "cut":
+            u["ends"].extend(payload)
+            units.append({"calls": {}, "ends": [], "notes": [], "start": None, "end": None, "starts": 0})
+        else:
+            key, v = payload
+            home = where.setdefault(key, u)
+            old = home["calls"].get(key)
+            home["calls"][key] = v if old is None else [max(a, b) for a, b in zip(old, v)]
+            home["start"] = home["start"] or when
+            home["end"] = when
+    for u in units:
+        vals = list(u.pop("calls").values())
+        u["sums"] = [sum(v[i] for v in vals) for i in range(4)] + [len(vals)]
+        u["weighted"] = sum(weighted(v) for v in vals)
+    return [u for u in units if u["sums"][4] or u["ends"]]
+
+
+def units_report(name: str, units: list[dict], per_pct: float | None) -> None:
+    """Print one session's units: times, calls, the four token counts, the
+    weighted total and, given `per_pct` (weighted units per weekly percent,
+    from --fit), the weekly share."""
+    loc = lambda t: t.astimezone().strftime("%m-%d %H:%M") if t else "-"
+    print(f"{name}: {sum(u['starts'] for u in units)} start(s), {len(units)} unit(s); a unit ends at a commit")
+    print(f"{'#':>3} {'FROM':<12}{'TO':>6}{'CALLS':>7}{'FRESH-IN':>10}{'CACHE-WRITE':>13}{'CACHE-READ':>13}{'OUTPUT':>10}{'WEIGHTED':>10}"
+          + (f"{'WEEK%':>7}" if per_pct else "") + "  ENDS AT")
+    total, tw = [0] * 5, 0.0
+    for i, u in enumerate(units, 1):
+        s = u["sums"]
+        pct = f"{u['weighted'] / per_pct:>7.1f}" if per_pct else ""
+        ends = u["ends"] or ["(no commit)"]
+        print(f"{i:>3} {loc(u['start']):<12}{loc(u['end'])[-5:]:>6}{s[4]:>7,}{s[0]:>10,}{s[1]:>13,}{s[2]:>13,}{s[3]:>10,}{u['weighted'] / 1e6:>9.2f}M{pct}  {ends[0][:72]}")
+        for e in ends[1:]:
+            print(f"{'':>16}and: {e[:90]}")
+        for n in u["notes"]:
+            print(f"{'':>16}note: {n[:90]}")
+        total = [a + b for a, b in zip(total, s)]
+        tw += u["weighted"]
+    pct = f"{tw / per_pct:>7.1f}" if per_pct else ""
+    print(f"{'total':<22}{total[4]:>7,}{total[0]:>10,}{total[1]:>13,}{total[2]:>13,}{total[3]:>10,}{tw / 1e6:>9.2f}M{pct}")
+    print(f"weighted = fresh x {W_IN:g} + cache-write x {W_CW_5M:g} (5-minute) / {W_CW_1H:g} (1-hour) + cache-read x {W_CR:g} + output x {W_OUT:g}: "
+          "the API's price ratios, an assumption")
+
+
+COLD_GAP_MIN = 60      # the cache's lifetime: a call after a longer gap re-writes the context
 WRITE_X = 2.0           # a cache write costs about 2 x a plain input token (1-hour cache); a read 0.1 x
 READ_X = 0.1
 EDIT_TOOLS = ("Edit", "Write", "NotebookEdit", "MultiEdit")
@@ -207,7 +416,6 @@ def read_prompts(path: str) -> list[dict]:
     counted once; sub-agent responses are left out."""
     prompts: list[dict] = []
     cur = None
-    seen: set = set()
     with open(path) as fh:
         for line in fh:
             try:
@@ -331,6 +539,7 @@ def main() -> int:
     ap.add_argument("--flow", action="store_true", help="how each session's context ran, and the rule it tests")
     ap.add_argument("--line", action="store_true", help="with --flow: the one status-file line per named session")
     ap.add_argument("--prompts", action="store_true", help="tokens, calls and wall time per prompt, by what started it")
+    ap.add_argument("--units", action="store_true", help="each named session's usage split into units (a unit ends at a commit)")
     a = ap.parse_args()
     since = parse_time(a.since) if a.since else None
     until = parse_time(a.until) if a.until else None
@@ -353,6 +562,13 @@ def main() -> int:
         files = [os.path.join(tdir, i + ".jsonl") for i, n in by_id.items() if n in a.names]
     else:
         files = sorted(glob.glob(os.path.join(tdir, "*.jsonl")))
+    if a.units:
+        if not a.names:
+            print("--units needs the session NAME(s)", file=sys.stderr)
+            return 2
+        for n in a.names:
+            units_report(n, read_units([os.path.join(tdir, i + ".jsonl") for i, m in by_id.items() if m == n]), None)
+        return 0
     if a.prompts:
         by_name = {}
         for f in files:
@@ -384,7 +600,9 @@ def main() -> int:
         if not os.path.exists(f):
             continue
         sid = os.path.basename(f)[:-6]
-        resp = read_responses(f, since, until)
+        resp = {}
+        for g in with_subagents(f):
+            resp.update(read_responses(g, since, until))
         if not resp:
             continue
         sums = [sum(v[i] for v in resp.values()) for i in range(4)] + [len(resp)]
