@@ -111,5 +111,29 @@ check("a commit's subject from -m, -am, -F - and a written -F file",
       and u.commit_subjects("git commit -F - <<'EOF'\ne: f\n\nbody\nEOF", {}) == ["e: f"]
       and u.commit_subjects("git commit -F /tmp/m.txt", {"/tmp/m.txt": "g: h\n\nbody"}) == ["g: h"]
       and u.commit_subjects("git commit -q --amend --no-edit && git log -m 'x'", {}) == ["(amend)"])
+
+# --fit: readings from tool results, a stray left out, a reset cut, a known slope.
+from datetime import datetime, timedelta, timezone
+t0 = datetime(2026, 12, 1, tzinfo=timezone.utc)
+calls = [(t0 + timedelta(minutes=m), 2e6) for m in range(0, 600, 10)]          # 2M weighted every 10 minutes
+reads = [(t0 + timedelta(minutes=m, seconds=1), 4 + m // 10 * 2) for m in range(0, 300, 10)]   # 1M a point
+reads.insert(12, (t0 + timedelta(minutes=115), 61))                              # a stray
+reads += [(t0 + timedelta(minutes=m, seconds=1), (m - 300) // 10 * 2) for m in range(300, 600, 10)]   # reset to 0
+wins = u.week_windows(sorted(reads))
+check("a stray reading is left out and a reset starts a window", len(wins) == 2 and all(p != 61 for w in wins for _, p in w))
+fits = u.fit_week(calls, wins)
+check("the fit finds 1M weighted per point in each window", len(fits) == 2 and all(abs(f["per_pct"] - 1e6) < 0.05e6 for f in fits))
+check("the summary is the median and the range", u.fit_summary([{"per_pct": x} for x in (3, 1, 2)]) == (2, 1, 3))
+with tempfile.TemporaryDirectory() as d:
+    (Path(d) / "proj").mkdir()
+    res = lambda text: {"type": "user", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": "x", "content": [{"type": "text", "text": text}]}]}}
+    (Path(d) / "proj" / "a.jsonl").write_text("\n".join(json.dumps(r) for r in [
+        res("SESSION CONTEXT\nplan: 5-hour 14% (resets 16:00) · 7-day 81% (resets Fri 13:00)"),
+        res("#   plan: 5-hour 23% (resets 18:40) · 7-day 61% (resets Mon 09:00)"),
+        ua("2026-12-01T09:00:00Z", "z1", 1000, cw=100, cw1h=100)]) + "\n")
+    wc, wr = u.read_week(d)
+check("a reading is a 'plan:' line of a command's output, not the docstring's example", [p for _, p in wr] == [81])
+check("every project's responses count, weighted", len(wc) == 1 and wc[0][1] == u.weighted([1, 100, 1000, 10, 100]))
 print(f"failures: {fails}")
 sys.exit(1 if fails else 0)

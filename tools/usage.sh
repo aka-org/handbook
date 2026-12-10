@@ -21,6 +21,9 @@
 # `--tokens --flow` prints instead how each session's context ran (fresh-start
 # cost, the context at unit ends, handoffs and stops, cold resumes, ticks) and
 # the break-even rule it tests; `--flow --line NAME` is the one status-file line.
+# `--tokens --units NAME` splits a session's tokens at its commits, with each
+# unit's share of the week; `--tokens --fit` prints the weighted tokens one
+# point of the week costs, fitted from this script's own past readings.
 if [ "${1:-}" = --tokens ]; then shift; exec python3 "$(dirname "$0")/usage-sessions.py" "$@"; fi
 dir=${CLAUDE_USAGE_DIR:-$HOME/.local/state/claude-usage}
 now=$(date +%s)
