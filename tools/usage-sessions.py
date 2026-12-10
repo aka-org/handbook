@@ -34,12 +34,14 @@ output are not in the transcripts, so a weekly share is a fit (--fit), not
 a reading.
 
 --units NAME... prints instead each named session's usage split into
-units, a unit ending at each commit that succeeded, summed across the
-session's fresh restarts and its sub-agents (`read_units`): per unit the
-times, calls, the four token counts, a weighted total (`weighted`: the
-API's price ratios, an assumption) and the commit subjects and status-file
-notes that name it. The units add up to the session's --tokens figures.
-With a fit (below) each unit's share of the week is printed too.
+parts, a part ending at each commit that succeeded and each status-file
+note, summed across the session's fresh restarts and its sub-agents
+(`read_units`): per part the times, calls, the four token counts, a
+weighted total (`weighted`: the API's price ratios, an assumption) and the
+commit subject or note that ends it. A unit of the brief is one part or
+several, added up by the session for its ledger rows. The parts add up to
+the session's --tokens figures. With a fit (below) each part's share of
+the week is printed too.
 
 --fit prints instead how many weighted tokens one point of the weekly limit
 costs, fitted per week (`fit_week`): the readings are every `plan: ...
@@ -192,16 +194,18 @@ def commit_subjects(cmd: str, written: dict) -> list[str]:
 
 
 def read_units(paths: list[str]) -> list[dict]:
-    """A session's usage split into units: a unit ends at each `git commit`
-    whose result is not an error (a commit the check refused ends nothing).
-    `paths` are the session's transcripts, one per fresh start, read in
-    order of their first record: a unit open at a restart runs on into the
-    next start, so a restart's re-reading is charged to the unit it serves.
-    Sub-agent responses are charged to the unit open at their time. Each
-    response is counted once (its largest values), in the unit where it
-    first appears, so the units add up to --tokens. Each unit carries the
-    commit subjects that end it and the status-file notes (`state.sh status
-    -m`) written in it."""
+    """A session's usage split into parts: a part ends at each `git commit`
+    whose result is not an error (a commit the check refused ends nothing)
+    and at each status-file note (`state.sh status -m`), which is how a unit
+    with no commit (a look, a release's watch) ends. A unit of the brief is
+    one part or several. `paths` are the session's transcripts, one per
+    fresh start, read in order of their first record: a part open at a
+    restart runs on into the next start, so a restart's re-reading is
+    charged to the work it serves. Sub-agent responses are charged to the
+    part open at their time. Each response is counted once (its largest
+    values), in the part where it first appears, so the parts add up to
+    --tokens. Each part carries what ended it: the commit subjects, or
+    "status: " and the note."""
     def first_ts(p):
         with open(p) as fh:
             for line in fh:
@@ -261,17 +265,15 @@ def read_units(paths: list[str]) -> list[dict]:
             if fi == 0:
                 events.append((parse_time(first_ts(path)), -1, "start", path))
     events.sort(key=lambda e: (e[0], e[1]))
-    units = [{"calls": {}, "ends": [], "notes": [], "start": None, "end": None, "starts": 0}]
+    units = [{"calls": {}, "ends": [], "start": None, "end": None, "starts": 0}]
     where: dict = {}
     for when, _, kind, payload in events:
         u = units[-1]
         if kind == "start":
             u["starts"] += 1
-        elif kind == "note":
-            u["notes"].append(payload)
-        elif kind == "cut":
-            u["ends"].extend(payload)
-            units.append({"calls": {}, "ends": [], "notes": [], "start": None, "end": None, "starts": 0})
+        elif kind in ("cut", "note"):
+            u["ends"].extend(payload if kind == "cut" else [f"status: {payload}"])
+            units.append({"calls": {}, "ends": [], "start": None, "end": None, "starts": 0})
         else:
             key, v = payload
             home = where.setdefault(key, u)
@@ -287,26 +289,24 @@ def read_units(paths: list[str]) -> list[dict]:
 
 
 def units_report(name: str, units: list[dict], per_pct: float | None) -> None:
-    """Print one session's units: times, calls, the four token counts, the
-    weighted total and, given `per_pct` (weighted units per weekly percent,
-    from --fit), the weekly share."""
+    """Print one session's parts (`read_units`): times, calls, the four token
+    counts, the weighted total and, given `per_pct` (weighted tokens per
+    point of the week, from --fit), the share of the week."""
     loc = lambda t: t.astimezone().strftime("%m-%d %H:%M") if t else "-"
-    print(f"{name}: {sum(u['starts'] for u in units)} start(s), {len(units)} unit(s); a unit ends at a commit")
+    print(f"{name}: {sum(u['starts'] for u in units)} start(s), {len(units)} part(s); a part ends at a commit or a status note")
     print(f"{'#':>3} {'FROM':<12}{'TO':>6}{'CALLS':>7}{'FRESH-IN':>10}{'CACHE-WRITE':>13}{'CACHE-READ':>13}{'OUTPUT':>10}{'WEIGHTED':>10}"
           + (f"{'WEEK%':>7}" if per_pct else "") + "  ENDS AT")
     total, tw = [0] * 5, 0.0
     for i, u in enumerate(units, 1):
         s = u["sums"]
-        pct = f"{u['weighted'] / per_pct:>7.1f}" if per_pct else ""
-        ends = u["ends"] or ["(no commit)"]
+        pct = f"{u['weighted'] / per_pct:>7.2f}" if per_pct else ""
+        ends = u["ends"] or ["(still open)"]
         print(f"{i:>3} {loc(u['start']):<12}{loc(u['end'])[-5:]:>6}{s[4]:>7,}{s[0]:>10,}{s[1]:>13,}{s[2]:>13,}{s[3]:>10,}{u['weighted'] / 1e6:>9.2f}M{pct}  {ends[0][:72]}")
         for e in ends[1:]:
             print(f"{'':>16}and: {e[:90]}")
-        for n in u["notes"]:
-            print(f"{'':>16}note: {n[:90]}")
         total = [a + b for a, b in zip(total, s)]
         tw += u["weighted"]
-    pct = f"{tw / per_pct:>7.1f}" if per_pct else ""
+    pct = f"{tw / per_pct:>7.2f}" if per_pct else ""
     print(f"{'total':<22}{total[4]:>7,}{total[0]:>10,}{total[1]:>13,}{total[2]:>13,}{total[3]:>10,}{tw / 1e6:>9.2f}M{pct}")
     print(f"weighted = fresh x {W_IN:g} + cache-write x {W_CW_5M:g} (5-minute) / {W_CW_1H:g} (1-hour) + cache-read x {W_CR:g} + output x {W_OUT:g}: "
           "the API's price ratios, an assumption")
