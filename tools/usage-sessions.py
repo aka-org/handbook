@@ -39,6 +39,16 @@ session's fresh restarts and its sub-agents (`read_units`): per unit the
 times, calls, the four token counts, a weighted total (`weighted`: the
 API's price ratios, an assumption) and the commit subjects and status-file
 notes that name it. The units add up to the session's --tokens figures.
+With a fit (below) each unit's share of the week is printed too.
+
+--fit prints instead how many weighted tokens one point of the weekly limit
+costs, fitted per week (`fit_week`): the readings are every `plan: ...
+7-day N%` line tools/usage.sh printed into any session's transcript, cut
+into weeks at each reset; within a week, a straight line through the
+readings against the weighted tokens of every project's transcripts used
+since the week's first reading. It prints each week's figure and their
+median and range: a fit, not a reading (the plan's weights are not
+published, and every model is counted alike).
 
 --prompts prints instead the tokens each prompt caused (the calls from one
 prompt to the next, each call's input + cache-write + cache-read), the
@@ -302,6 +312,122 @@ def units_report(name: str, units: list[dict], per_pct: float | None) -> None:
           "the API's price ratios, an assumption")
 
 
+PLAN_LINE = re.compile(r"^plan: .*?\b7-day (\d+)%", re.M)
+STRAY_PTS = 3       # a reading this far from both its neighbours, which agree, is a stray (a stale file)
+RESET_DROP = 10     # a fall of this many points is the week's reset
+MIN_SPAN = 10       # a window is fitted only over this many points of the week or more
+
+
+def read_week(root: str):
+    """Every response of every project's transcripts under `root`
+    (~/.claude/projects), sub-agents included: [(time, weighted)] in time
+    order, a response counted once; and the weekly readings: [(time, %)],
+    each a line starting `plan: ` in a tool result (tools/usage.sh's output;
+    its own docstring's example is indented and does not count), at the time
+    of the result."""
+    calls: dict = {}
+    reads = []
+    for f in glob.glob(os.path.join(root, "*", "*.jsonl")) + glob.glob(os.path.join(root, "*", "*", "subagents", "*.jsonl")):
+        with open(f) as fh:
+            for line in fh:
+                if '"usage"' not in line and "plan: " not in line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                msg, ts = rec.get("message"), rec.get("timestamp")
+                if not ts or not isinstance(msg, dict):
+                    continue
+                if rec.get("type") == "assistant" and "usage" in msg:
+                    use = msg["usage"]
+                    v = [int(use.get(x) or 0) for x in FIELDS]
+                    v.append(int((use.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0))
+                    key = msg.get("id") or rec.get("uuid")
+                    old = calls.get(key)
+                    calls[key] = (parse_time(ts), v) if old is None else (old[0], [max(a, b) for a, b in zip(old[1], v)])
+                elif rec.get("type") == "user" and isinstance(msg.get("content"), list):
+                    for b in msg["content"]:
+                        if not isinstance(b, dict) or b.get("type") != "tool_result":
+                            continue
+                        c = b.get("content")
+                        text = c if isinstance(c, str) else "\n".join(x.get("text", "") for x in c if isinstance(x, dict)) if isinstance(c, list) else ""
+                        reads += [(parse_time(ts), int(p)) for p in PLAN_LINE.findall(text)]
+    return sorted((t, weighted(v)) for t, v in calls.values()), sorted(set(reads))
+
+
+def week_windows(reads: list) -> list[list]:
+    """The readings cut into weekly windows at each reset (a fall of
+    RESET_DROP points or more), a stray reading left out: one more than
+    STRAY_PTS from both neighbours while they agree (a session's status
+    file read before it was refreshed)."""
+    kept = []
+    for i, (t, p) in enumerate(reads):
+        if 0 < i < len(reads) - 1:
+            a, b = reads[i - 1][1], reads[i + 1][1]
+            if abs(a - b) <= STRAY_PTS and abs(p - a) > STRAY_PTS and abs(p - b) > STRAY_PTS:
+                continue
+        kept.append((t, p))
+    wins: list[list] = []
+    for t, p in kept:
+        if not wins or p <= wins[-1][-1][1] - RESET_DROP:
+            wins.append([])
+        wins[-1].append((t, p))
+    return wins
+
+
+def fit_week(calls: list, wins: list[list]) -> list[dict]:
+    """Per window spanning MIN_SPAN points or more: the weighted tokens one
+    point of the week costs, the slope of a least-squares line through the
+    readings (each read as its floor + 0.5) against the weighted tokens used
+    from the window's first reading to each one. Every project's usage on
+    the workstation counts, and every model alike."""
+    import bisect
+    times = [t for t, _ in calls]
+    cum, acc = [], 0.0
+    for _, w in calls:
+        acc += w
+        cum.append(acc)
+    at = lambda t: cum[bisect.bisect_right(times, t) - 1] if bisect.bisect_right(times, t) else 0.0
+    out = []
+    for w in wins:
+        if w[-1][1] - w[0][1] < MIN_SPAN:
+            continue
+        xs = [at(t) - at(w[0][0]) for t, _ in w]
+        ys = [p + 0.5 for _, p in w]
+        mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+        sxx = sum((x - mx) ** 2 for x in xs)
+        slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx if sxx else 0
+        if slope > 0:
+            out.append({"from": w[0], "to": w[-1], "n": len(w), "per_pct": 1 / slope})
+    return out
+
+
+def fit_summary(fits: list[dict]) -> tuple[float, float, float]:
+    """The weighted tokens per point of the week: the median over the windows,
+    and the lowest and highest window."""
+    vals = sorted(f["per_pct"] for f in fits)
+    if not vals:
+        return 0.0, 0.0, 0.0
+    mid = len(vals) // 2
+    med = vals[mid] if len(vals) % 2 else (vals[mid - 1] + vals[mid]) / 2
+    return med, vals[0], vals[-1]
+
+
+def fit_report(fits: list[dict]) -> None:
+    loc = lambda t: t.astimezone().strftime("%m-%d %H:%M")
+    print(f"{'WINDOW FROM':<14}{'TO':<13}{'READINGS':>9}{'WEEK%':>10}{'PER 1%':>9}")
+    for f in fits:
+        print(f"{loc(f['from'][0]):<14}{loc(f['to'][0]):<13}{f['n']:>9}{f['from'][1]:>4} -> {f['to'][1]:<3}{f['per_pct'] / 1e6:>8.2f}M")
+    med, lo, hi = fit_summary(fits)
+    if not fits:
+        print("no window spans enough readings to fit")
+        return
+    print(f"fit: 1% of the week = {med / 1e6:.2f}M weighted tokens (median of {len(fits)} window(s); they range "
+          f"{lo / 1e6:.2f}-{hi / 1e6:.2f}M, so a share read from it is good to about +-{50 * (hi - lo) / med:.0f}%).")
+    print("A fit, not a reading: the plan's own weights are not published; every model counts alike.")
+
+
 COLD_GAP_MIN = 60      # the cache's lifetime: a call after a longer gap re-writes the context
 WRITE_X = 2.0           # a cache write costs about 2 x a plain input token (1-hour cache); a read 0.1 x
 READ_X = 0.1
@@ -530,6 +656,11 @@ def flow_report(by_name: dict, line_only: bool) -> None:
     print("A unit's end should fall at the first commit after the context passes Y; OVER counts the calls made past it.")
 
 
+def _week(root: str):
+    calls, reads = read_week(root)
+    return calls, week_windows(reads)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Tokens per Claude Code session, from the transcripts.")
     ap.add_argument("names", nargs="*")
@@ -540,7 +671,12 @@ def main() -> int:
     ap.add_argument("--line", action="store_true", help="with --flow: the one status-file line per named session")
     ap.add_argument("--prompts", action="store_true", help="tokens, calls and wall time per prompt, by what started it")
     ap.add_argument("--units", action="store_true", help="each named session's usage split into units (a unit ends at a commit)")
+    ap.add_argument("--fit", action="store_true", help="weighted tokens per point of the weekly limit, fitted from usage.sh's readings")
     a = ap.parse_args()
+    root = os.path.expanduser("~/.claude/projects")
+    if a.fit and not a.units:
+        fit_report(fit_week(*_week(root)))
+        return 0
     since = parse_time(a.since) if a.since else None
     until = parse_time(a.until) if a.until else None
     common = subprocess.run(["git", "-C", a.project, "rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -566,8 +702,12 @@ def main() -> int:
         if not a.names:
             print("--units needs the session NAME(s)", file=sys.stderr)
             return 2
+        fits = fit_week(*_week(root))
+        med, lo, hi = fit_summary(fits)
         for n in a.names:
-            units_report(n, read_units([os.path.join(tdir, i + ".jsonl") for i, m in by_id.items() if m == n]), None)
+            units_report(n, read_units([os.path.join(tdir, i + ".jsonl") for i, m in by_id.items() if m == n]), med or None)
+        if med:
+            print(f"WEEK% = weighted / {med / 1e6:.2f}M, a fit (--fit: {len(fits)} window(s), {lo / 1e6:.2f}-{hi / 1e6:.2f}M per 1%)")
         return 0
     if a.prompts:
         by_name = {}
