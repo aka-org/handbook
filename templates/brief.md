@@ -1,5 +1,7 @@
 Role: <driver | ops | worker -- optional, read by the launcher; else by name>
 Model: <opus | sonnet | haiku -- optional; else the role's>
+Handoff: <N>k <-- optional, read by the context hook: the fresh-start line, its note 30k below; else 150k>
+
 
 You're session `<name>` (`claude -n <name>`; status `<notes>/status/<name>.md`, worktree `../<repo>-<name>`): <one line on what it delivers> in <repos>.
 
@@ -15,7 +17,7 @@ quick look at a page). Keep your status file (the handbook's
 collects "Waiting on the user".
 **Record state, don't message** (sessions.md, "Recording state"): message
 the driver only when you wait on the owner, stop, or finish ("Done when");
-a unit's end goes in the status file; `tools/state.sh event` for a merge, a release, your stop, a
+a unit's end goes in the status file; `tools/state.sh event` for a merge, a release, your stop (`stop`) or your "Done when" met (`done`, the last step), a
 blocked command (the detail in a file: `event blocked-command --file F`; auto
 mode's refusals log themselves) or a clash; `state.sh claim` at the start
 of a unit; heavy jobs through `state.sh slot run heavy --`. Ask the owner in
@@ -53,7 +55,7 @@ when empty.
 - <`~/repos/handbook/tools/cleanup.sh ../<repo>-<x> <x>` -- shipped in #<n> (the only cleanup path: a bare `git worktree remove` / `git branch -D` is denied)>
 
 ## Units
-Each unit is sized to end under ~150k tokens of context (the status files' per-unit figures of earlier units, a table that builds up); at 150k the session hands off and restarts fresh on the same branch (sessions.md, "Starting, stopping, resuming").
+Each unit is sized to end under the `Handoff:` line (150k when unset; the status files' per-unit figures of earlier units, a table that builds up); at the line the session hands off and restarts fresh on the same branch (sessions.md, "Starting, stopping, resuming").
 1. **<unit>** (backlog `## <section>`, "<item's own wording>"): what to do,
    what to measure first, which part of the backlog item it closes and which
    stays open.

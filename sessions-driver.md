@@ -43,19 +43,23 @@ nothing but the driver. A round:
    watch: `~/repos/handbook/tools/state.sh watch` as a background Bash command
    (`run_in_background`, never a trailing `&`, which is untracked and a hook
    refuses; not a Monitor, whose 30-minute cap costs a turn per re-arm). It ends at the
-   next new `blocked-command`, `clash`, `handoff`, `near-handoff`, `pr-merged`
-   or `ci-red` line (never
+   next new `blocked-command`, `clash`, `handoff`, `near-handoff`, `pr-merged`,
+   `ci-red`, `stop` or `done` line (never
    the driver's own lines), one turn per event and none in between; the driver
-   handles it and arms the watch again. A `near-handoff` line means a session
-   passed 120k tokens of context: the driver asks the owner then, and plans
-   the refresh at the session's next step boundary (a unit's end), so the
-   handoff at 150k is not found by surprise.
+   handles it and arms the watch again. A session's handoff line is its
+   brief's `Handoff: <N>k` (the driver sets it per session, from the
+   session's earlier units; 150k when the brief has none). A `near-handoff`
+   line means a session passed 30k below it: the driver asks the owner then,
+   and plans the refresh at the session's next step boundary (a unit's end),
+   so the handoff is not found by surprise.
    A `pr-merged` or `ci-red` line comes from a session's `pr-watch.sh`; it
    is the driver's to act on only when that session has stopped or handed
-   the pull request to `ops` (its `Waits on:` line). Releases and stops are
-   the sessions' own reports in their status files, read at the driver's
-   next round. A `handoff` line means a session
-   reached 150k tokens of context and ended its turn with its status file
+   the pull request to `ops` (its `Waits on:` line). A `stop` line (the
+   session stops with work left) or `done` line (its "Done when" is met)
+   wakes the driver at once, so a finished session's next step is not left
+   to the next round; releases stay the sessions' own reports in their
+   status files. A `handoff` line means a session
+   reached its handoff line and ended its turn with its status file
    written: the driver asks the owner, then restarts it (`--stop`, then
    `--detach --fresh`), a restart the owner may defer.
 2. Stop a session that has met its "Done when" (and close it, if
