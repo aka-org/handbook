@@ -519,6 +519,19 @@ warn_size() {
   [ "$n" -le "$max" ] || say "$name: $what is $((n / 1000)) KB (over $((max / 1000)) KB, about $((n * 10 / 37 / 1000))k tokens at every start): trim it ($what: sessions-driver.md, 'The owner's practice')" >&2
 }
 
+# A brief's state copied forward (a backlog figure, a "to confirm" line, a
+# unit without its "Still open?" step), said before a new session's first
+# start: brief-lint.py's first findings, a warning that starts it anyway.
+warn_lint() {
+  local f=$1 out n
+  [ -f "$f" ] || return 0
+  out=$(python3 "$HERE/brief-lint.py" "$f" 2>/dev/null) && return 0
+  [ -n "$out" ] || return 0
+  n=$(printf '%s\n' "$out" | wc -l)
+  say "$name: the brief has $n brief-lint finding(s) (sessions-driver.md, 'The owner's practice'); the first:" >&2
+  printf '%s\n' "$out" | head -3 | sed "s|^$f:|  line |" >&2
+}
+
 for name in "${names[@]}"; do
   if retired "$name"; then
     say "$name: retired (notes/status/$name.md says closed); no window"
@@ -543,6 +556,7 @@ for name in "${names[@]}"; do
   claude_cmd="$claude_cmd --model '$model' -n '$name'"
   id=$(recorded "$name")
   [ -n "$id" ] || { id=$(adopt "$name"); [ -n "$id" ] && record "$name" "$id"; }
+  [ -n "$id" ] || warn_lint "$MAIN/notes/next_agent_brief_$name.md"
   if [ "$name" = "$FRESH" ]; then
     pid=""; [ -n "$id" ] && pid=$(live_pid "$id")
     if [ -n "$pid" ] && ! $DRY && $FORCE; then
