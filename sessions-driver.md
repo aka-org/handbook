@@ -309,9 +309,10 @@ them is allowed to every role) and opens its pull request
 with the push tool's `open`; it doesn't merge or write to production.
 `ops` is asked before any production write or `--apply`, and is never
 allowed `tools/claude-settings.sh --apply` (the owner's settings). Both
-are asked before `git worktree remove` and `git branch -d/-D`, so
-housekeeping is a prompt the owner approves, not a command the owner
-types; a worker's `--apply` is denied outright, so a unit that ends in one (a
+are asked before `tools/cleanup.sh`, the one command that removes a
+worktree and its branches (every role is denied a bare `git worktree
+remove` and `git branch -d/-D`), so housekeeping is one prompt the owner
+approves, not a command the owner types; a worker's `--apply` is denied outright, so a unit that ends in one (a
 project's workstation installer, say `ops/checks/install.sh --apply`) is
 given to `ops`: the driver writes `Role: ops` in that brief. A worker's `--force-with-lease`
 push is allowed without a prompt, for its own branch (git.md); `ops` is

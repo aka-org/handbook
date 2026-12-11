@@ -189,5 +189,60 @@ C ok required ci
 S MERGED
 M UNKNOWN
 EOF
+# --once: one read, one line, the kind judged on that read alone.
+case_ "--once: pending" 7 "pending OPEN, MERGEABLE, 2 checks, 1 not finished green, pending: ci (required)" --once <<'EOF'
+S OPEN
+M MERGEABLE
+C pending required ci
+C ok optional lint
+EOF
+if [ "$(grep -c . <<<"$out")" = 1 ] && [ "$(cat "$tmp/i")" = 1 ]; then pass=$((pass + 1)); echo "ok    --once: one line from one read"
+else fail=$((fail + 1)); echo "FAIL  --once: $(grep -c . <<<"$out") lines from $(cat "$tmp/i") reads"; fi
+case_ "--once: red at the read is red (no baseline)" 3 "red OPEN, MERGEABLE, 2 checks, 2 not finished green, red: codeql (optional), pending: ci (required)" --once <<'EOF'
+S OPEN
+M MERGEABLE
+C pending required ci
+C red optional codeql
+EOF
+case_ "--once: every check finished green" 4 "green OPEN, MERGEABLE, 1 checks, 0 not finished green" --once <<'EOF'
+S OPEN
+M MERGEABLE
+C ok required ci
+EOF
+case_ "--once: no checks counts as green" 4 "green OPEN, MERGEABLE, 0 checks" --once <<'EOF'
+S OPEN
+M MERGEABLE
+EOF
+case_ "--once: conflict" 2 "conflict OPEN, CONFLICTING" --once <<'EOF'
+S OPEN
+M CONFLICTING
+C ok required ci
+EOF
+case_ "--once: merged, no event written" 0 "merged MERGED" --once <<'EOF'
+S MERGED
+M UNKNOWN
+EOF
+event_ "--once writes no event" ""
+case_ "--once: closed" 1 "closed CLOSED" --once <<'EOF'
+S CLOSED
+M UNKNOWN
+EOF
+PR_WATCH_RETRY=0 case_ "--once: a failed read is retried" 4 "green OPEN" --once <<'EOF'
+FAIL
+--
+S OPEN
+M MERGEABLE
+C ok required ci
+EOF
+PR_WATCH_RETRY=0 case_ "--once: three failed reads are an error" 6 "error could not read the pull request 3 times" --once <<'EOF'
+FAIL
+EOF
+rm -f "$tmp/i"; printf 'S OPEN\nM MERGEABLE\n' >"$tmp/reads"
+out=$(PATH="$tmp/bin:$PATH" PRW_DIR=$tmp PRW_READS=$tmp/reads "$here/pr-watch.sh" --once 7 -R o/r 2>&1); got=$?
+if [ "$got" = 4 ] && grep -qF "o/r#7 green" <<<"$out"; then pass=$((pass + 1)); echo "ok    --once N -R REPO: options after the number"
+else fail=$((fail + 1)); echo "FAIL  --once N -R REPO: exit $got: $out"; fi
+out=$("$here/pr-watch.sh" --once 7 8 2>&1); got=$?
+if [ "$got" = 64 ]; then pass=$((pass + 1)); echo "ok    two numbers is a usage error"
+else fail=$((fail + 1)); echo "FAIL  two numbers: exit $got"; fi
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

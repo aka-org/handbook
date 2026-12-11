@@ -75,7 +75,7 @@ one) all carry the same name.
    the whole of it running locally (git.md, "One session, one branch").
 6. **Fewer requests for the same work.** Every request re-reads the whole
    context, so: reads that don't depend on each other (several files,
-   greps, `gh pr view`s) go in one request, as parallel tool calls or one
+   greps, pull request reads) go in one request, as parallel tool calls or one
    compound command; and a wait on a job, a build or CI is one background
    wait that ends when the thing does (`tools/wait.sh`, "Waiting" below),
    never repeated checks. Measured 30 Nov -
@@ -100,6 +100,14 @@ status file's `Waits on:` line itself when it starts, and sets it to
 write either. `--until merged` is for a pull request already waiting on the
 owner's merge: green is written to the status file only, and the wait wakes
 the session on red, merge or close.
+
+One way to read a pull request's status now, without waiting:
+`~/repos/handbook/tools/pr-watch.sh --once <n> [-R <owner>/<repo>]`, one
+line (state, mergeable, the checks: red and pending named) and the watch's
+exit code (7: a check still pending). Not a `gh pr view` or `gh pr checks`
+composed for the occasion: one command is one prompt pattern the owner
+learns, and the line is the same in every session. The details a pull
+request's body or a failed check's log need are read with `gh` as before.
 
 - **A background shell for a single "done"**, a Monitor only for a stream
   of separate lines that each need a look (a log being tailed). Two waits

@@ -2,10 +2,13 @@
 # tools/cleanup.sh WORKTREE BRANCH...
 #
 # Removes a finished session's worktree and its local branch(es) in one
-# command, so the owner approves one prompt that names everything (the role
-# rules ask before this command, as they did before each `git worktree
-# remove` and `git branch -D`). Run from the repository's main checkout or any
-# of its worktrees; WORKTREE is a directory (`../repo-name`).
+# command, so the owner approves one prompt that names everything. It is the
+# only cleanup path: the role rules ask before this command and deny a bare
+# `git worktree remove` and `git branch -d/-D`. Run from the repository's main
+# checkout or any of its worktrees; WORKTREE is a directory (`../repo-name`).
+# Its last line, "cleaned up", is printed only after `git worktree list` and
+# the branch list are read again and no longer name them, so a status file
+# can quote it as the check.
 #
 # It refuses, and removes nothing, when: WORKTREE is the main checkout or is
 # not a worktree of this repository; it holds uncommitted files (untracked
@@ -36,3 +39,11 @@ done
 rm -f "$wt/.venv" 2>/dev/null
 git -C "$main" worktree remove "$wt" && echo "removed worktree $wt" || exit 1
 for b in "$@"; do git -C "$main" branch -D "$b" >/dev/null && echo "deleted branch $b"; done
+# Read the state again rather than trust the commands' exit codes.
+left=""
+git -C "$main" worktree list --porcelain | grep -qx "worktree $wt" && left="$left worktree $wt;"
+for b in "$@"; do
+  git -C "$main" rev-parse -q --verify "refs/heads/$b" >/dev/null && left="$left branch $b;"
+done
+[ -z "$left" ] || { echo "not cleaned up, still there:$left" >&2; exit 1; }
+echo "cleaned up"

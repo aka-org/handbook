@@ -248,7 +248,14 @@
       "Bash({git} tag* --delete*)",
       "Bash({git} tag* --message*)",
       "Bash({git} tag* --file*)",
-      "Bash({git} tag* --local-user*)"
+      "Bash({git} tag* --local-user*)",
+      "Bash({git} worktree remove*)",
+      "Bash({git} branch -D*)",
+      "Bash({git} branch -d*)",
+      "Bash({git} branch --delete*)",
+      "Bash({git} branch* -D *)",
+      "Bash({git} branch* -d *)",
+      "Bash({git} branch* --delete *)"
     ],
     "allow": [
       "Bash({gitplain} tag)",
@@ -280,7 +287,8 @@
       "Bash({state} release)",
       "Bash({state} claim *)",
       "Bash({state} slot run heavy -- {slot_job})",
-      "Bash({state} slot run heavy -- {slot_job} *)"
+      "Bash({state} slot run heavy -- {slot_job} *)",
+      "Bash({prwatch} --once *)"
     ]
   },
   "disableClaudeAiConnectors": true,
