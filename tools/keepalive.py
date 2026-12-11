@@ -99,6 +99,61 @@ def context_k(transcript: str) -> int:
     return 0
 
 
+DEFAULT_HANDOFF_K = 150
+HANDOFF_LINE = re.compile(r"^\s*\**Handoff:?\**:?\s*(\d+)\s*k\b", re.I | re.M)
+
+
+def main_checkout(directory: str | Path) -> Path:
+    """The repository's main checkout for a directory that may be a worktree:
+    a worktree's `.git` file names <main>/.git/worktrees/<name>. No git
+    process, since the context hook runs after every tool call."""
+    d = Path(directory).resolve()
+    for p in (d, *d.parents):
+        g = p / ".git"
+        if g.is_dir():
+            return p
+        if g.is_file():
+            m = re.match(r"gitdir:\s*(.+)", g.read_text(errors="replace").strip())
+            if m:
+                gd = (p / m.group(1)).resolve()
+                if gd.parent.name == "worktrees":
+                    return gd.parent.parent.parent
+            return p
+    return d
+
+
+def session_name() -> str:
+    """The session's name: $STATE_SESSION, else the tmux window's name
+    without its "!" / "+" mark (the launcher names the window after the
+    session), else ""."""
+    name = os.environ.get("STATE_SESSION", "")
+    pane = os.environ.get("TMUX_PANE")
+    if not name and pane:
+        try:
+            r = subprocess.run(["tmux", "display-message", "-p", "-t", pane, "#{window_name}"],
+                               capture_output=True, text=True, timeout=5)
+            name = r.stdout.strip().lstrip("!+") if r.returncode == 0 else ""
+        except (OSError, subprocess.SubprocessError):
+            name = ""
+    return name
+
+
+def handoff_k(project_dir: str | Path, session: str) -> int:
+    """The session's handoff line in thousand tokens: a `Handoff: <N>k` line
+    in its brief (<main checkout>/notes/next_agent_brief_<session>.md),
+    else DEFAULT_HANDOFF_K. The driver sets it per session in the brief; a
+    value outside 60-500 is taken for a typo and ignored."""
+    if session:
+        brief = main_checkout(project_dir) / "notes" / f"next_agent_brief_{session}.md"
+        try:
+            m = HANDOFF_LINE.search(brief.read_text(errors="replace"))
+        except OSError:
+            m = None
+        if m and 60 <= int(m.group(1)) <= 500:
+            return int(m.group(1))
+    return DEFAULT_HANDOFF_K
+
+
 def last_request(transcript: str) -> float:
     """When the session last made an API request, as a Unix time: the newest
     `assistant` record carrying `message.usage` or `api-request` record, by its

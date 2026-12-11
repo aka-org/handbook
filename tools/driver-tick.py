@@ -12,8 +12,9 @@ once:
   event      a new line of the shared event log (any kind)
   waiting    a session's "Waiting on the user" item added (tools/waiting.py);
              one cleared is named as "answered"
-  fresh      a session whose context is past FRESH_HANDOFF_K (150) thousand
-             tokens (tools/usage.sh)
+  fresh      a session whose context (tools/usage.sh) is past its handoff
+             line: its brief's `Handoff: <N>k`, default 150 thousand tokens
+             (keepalive.handoff_k); $FRESH_HANDOFF_K sets one line for all
   pr         an open pull request older than a day, waiting on the owner
              (`gh pr list`)
   worktree   a closed session's worktree left behind (waiting.py)
@@ -36,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import keepalive  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-FRESH_K = int(os.environ.get("FRESH_HANDOFF_K", "150"))
+FRESH_K = int(os.environ.get("FRESH_HANDOFF_K") or 0)  # 0: each session's own line
 MAX_LINES = 5
 
 
@@ -75,12 +76,15 @@ def main() -> None:
             lines += [f"answered: {k}" for k in sorted(prev - cur)]
         new_state[key] = sorted(cur)
 
-    fresh = set()
+    fresh, line_k = set(), {}
     for l in run(str(HERE / "usage.sh")).splitlines():
         m = re.match(r"^(\S+)\s+(\d+)k\b", l)
-        if m and int(m.group(2)) >= FRESH_K and m.group(1) != "SESSION":
+        if not m or m.group(1) == "SESSION":
+            continue
+        line_k[m.group(1)] = FRESH_K or keepalive.handoff_k(proj, m.group(1))
+        if int(m.group(2)) >= line_k[m.group(1)]:
             fresh.add(m.group(1))
-    lines += [f"past {FRESH_K}k: {k}" for k in sorted(fresh - set(old.get("fresh", fresh)))]
+    lines += [f"past {line_k[k]}k: {k}" for k in sorted(fresh - set(old.get("fresh", fresh)))]
     new_state["fresh"] = sorted(fresh)
 
     prs = set()

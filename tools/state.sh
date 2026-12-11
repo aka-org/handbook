@@ -10,11 +10,16 @@
 #   slot who [NAME]                     who holds the slot (NAME default heavy)
 #   event KIND [DETAIL...]              append a line to the event log; KIND is
 #                                       pr-merged, ci-red, release-out,
-#                                       blocked-command, stop, clash, handoff,
-#                                       near-handoff or note (pr-merged and
-#                                       ci-red: written by pr-watch.sh when the
-#                                       pull request merges or a check fails)
-#                                       (near-handoff: the context hook at 120k;
+#                                       blocked-command, stop, done, clash,
+#                                       handoff, near-handoff or note
+#                                       (pr-merged and ci-red: written by
+#                                       pr-watch.sh when the pull request
+#                                       merges or a check fails; stop: the
+#                                       session stops with work left; done:
+#                                       its brief's "Done when" is met; both
+#                                       drop its claims)
+#                                       (near-handoff: the context hook, 30k
+#                                       below the brief's `Handoff:` line;
 #                                       an event of handoff warns when the
 #                                       session's status file is over 6 KB)
 #   event KIND --file F                 the same, the detail read from file F:
@@ -29,7 +34,8 @@
 #   watch [-w SECS] [KIND...]           block until a NEW event of one of the
 #                                       KINDs is appended (default
 #                                       blocked-command, clash, handoff,
-#                                       near-handoff, pr-merged, ci-red; lines
+#                                       near-handoff, pr-merged, ci-red, stop,
+#                                       done; lines
 #                                       of the watcher's own
 #                                       session are skipped); prints it; exit 75 after
 #                                       SECS. The driver's free watch: a
@@ -153,13 +159,13 @@ case "$cmd" in
     ;;
   event)
     kind=${1:-}; shift || true
-    case "$kind" in pr-merged|ci-red|release-out|blocked-command|stop|clash|handoff|near-handoff|note) ;; *) die "event KIND: pr-merged, ci-red, release-out, blocked-command, stop, clash, handoff, near-handoff or note" ;; esac
+    case "$kind" in pr-merged|ci-red|release-out|blocked-command|stop|done|clash|handoff|near-handoff|note) ;; *) die "event KIND: pr-merged, ci-red, release-out, blocked-command, stop, done, clash, handoff, near-handoff or note" ;; esac
     if [ "${1:-}" = --file ]; then
       [ -r "${2:-}" ] || die "event --file: cannot read '${2:-}'"
       set -- "$(cat "$2")"
     fi
     printf '%s %s %s %s\n' "$(now)" "$me" "$kind" "$(oneline "$*")" >> "$LOG"
-    if [ "$kind" = stop ]; then "$0" -p "$PROJECT" --as "$me" release; fi
+    if [ "$kind" = stop ] || [ "$kind" = "done" ]; then "$0" -p "$PROJECT" --as "$me" release; fi
     # A handoff: the session is at its fresh-start line and ends its turn; the
     # driver's watch restarts it, and with no driver the window's `!` mark
     # tells the owner to run `cs --fresh NAME`.
@@ -190,7 +196,7 @@ print("%s: %s -- %s" % (d.get("tool_name", "?"), " ".join(str(what).split())[:16
     while [ $# -gt 0 ]; do
       case "$1" in -w) secs=$2; shift 2 ;; *) kinds+=("$1"); shift ;; esac
     done
-    [ ${#kinds[@]} -gt 0 ] || kinds=(blocked-command clash handoff near-handoff pr-merged ci-red)
+    [ ${#kinds[@]} -gt 0 ] || kinds=(blocked-command clash handoff near-handoff pr-merged ci-red stop "done")
     skip=$me; [ "$skip" = unknown ] && skip=""
     from=$(wc -l < "$LOG")
     end=$(( ${secs:+$(date +%s)+secs} + 0 ))

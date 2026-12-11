@@ -154,6 +154,33 @@ with tempfile.TemporaryDirectory() as tmp:
     o = note(155, "driver")
     check("the driver's note asks for a restart, not an event", "restart the driver fresh" in o and "event handoff" not in o)
 
+    # the handoff line from the session's brief: notes at N-30 and N
+    (tmp / "proj" / "notes").mkdir(parents=True, exist_ok=True)
+    (tmp / "proj" / "notes" / "next_agent_brief_R-x.md").write_text("Role: worker\nHandoff: 185k\n\nYou're session R-x.\n")
+    env = dict(env, STATE_SESSION="R-x", TMUX_PANE="")
+    t2 = tmp / "t2.jsonl"
+    def note2(k):
+        transcript(t2, k)
+        return subprocess.run([sys.executable, str(HERE / "context-note.py")], input=json.dumps(
+            {"session_id": "def", "transcript_path": str(t2)}), capture_output=True, text=True, env=env).stdout
+    check("Handoff: 185k: no note at 150k", note2(150) == "")
+    check("Handoff: 185k: the plan note at 155k", "finish the current unit" in note2(156))
+    o = note2(186)
+    check("Handoff: 185k: the handoff note at 185k, naming its line", "past the 185k line" in o)
+    check("handoff_k: a brief's line", keepalive.handoff_k(tmp / "proj", "R-x") == 185)
+    check("handoff_k: no brief is the default 150", keepalive.handoff_k(tmp / "proj", "R-none") == 150)
+    check("handoff_k: no session name is the default", keepalive.handoff_k(tmp / "proj", "") == 150)
+    (tmp / "proj" / "notes" / "next_agent_brief_R-y.md").write_text("**Handoff:** 20k\n")
+    check("handoff_k: a line outside 60-500 is ignored", keepalive.handoff_k(tmp / "proj", "R-y") == 150)
+    (tmp / "proj" / "notes" / "next_agent_brief_R-y.md").write_text("Model: opus\n**Handoff:** 200k\n")
+    check("handoff_k: a bold label is read", keepalive.handoff_k(tmp / "proj", "R-y") == 200)
+    wt = tmp / "proj-R-x"; wt.mkdir()
+    (tmp / "proj" / ".git" / "worktrees" / "proj-R-x").mkdir(parents=True)
+    (wt / ".git").write_text(f"gitdir: {tmp / 'proj' / '.git' / 'worktrees' / 'proj-R-x'}\n")
+    check("handoff_k from a worktree reads the main checkout's brief", keepalive.handoff_k(wt, "R-x") == 185)
+    import shutil; shutil.rmtree(tmp / "proj" / ".git"); shutil.rmtree(wt)
+    env = dict(env, STATE_SESSION="")
+
     # driver-tick on an empty project: silent; then a new event line
     proj = tmp / "proj"; (proj / "notes/status").mkdir(parents=True)
     subprocess.run(["git", "init", "-q", str(proj)])

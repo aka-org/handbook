@@ -84,8 +84,14 @@ done
 ( sleep 1; S --as a event note 'n1' ) & out=$(S watch -w 10 note); rc=$?; wait
 [ $rc = 0 ] && grep -q ' note n1$' <<<"$out"; check "watch takes the kinds to wait for" $?
 
-( sleep 1; S --as a event note 'n2'; S --as a event stop 'x'; sleep 0.5; S --as a event handoff 'R: unit 1 done' ) & out=$(S watch -w 10); rc=$?; wait
-[ $rc = 0 ] && grep -q ' a handoff R: unit 1 done$' <<<"$out"; check "watch's default kinds are blocked-command, clash and handoff (not stop)" $?
+( sleep 1; S --as a event note 'n2'; S --as a event release-out 'v1'; sleep 0.5; S --as a event handoff 'R: unit 1 done' ) & out=$(S watch -w 10); rc=$?; wait
+[ $rc = 0 ] && grep -q ' a handoff R: unit 1 done$' <<<"$out"; check "watch's default kinds skip note and release-out" $?
+for k in stop "done"; do
+  ( sleep 1; S --as a event "$k" 'R: waits on the merge' ) & out=$(S watch -w 10); rc=$?; wait
+  [ $rc = 0 ] && grep -q " a $k R: waits on the merge$" <<<"$out"; check "watch wakes on $k by default (a session's end wakes the driver)" $?
+done
+S --as d claim web/x >/dev/null; S --as d event "done" 'all units merged'
+S claims | grep -q '^d	'; [ $? = 1 ]; check "a done event drops the session's claims, as stop does" $?
 
 ( sleep 1; S --as a event near-handoff 'context 121k' ) & out=$(S watch -w 10); rc=$?; wait
 [ $rc = 0 ] && grep -q ' a near-handoff context 121k$' <<<"$out"; check "watch's default kinds include near-handoff" $?
