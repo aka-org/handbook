@@ -24,6 +24,9 @@ set -u
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export AKA_CONFIG=$T/none.env STATE_DIR=$T/state STATE_LIVE_CMD=true
+# A handoff marks the caller's tmux window: never the real one of the session
+# running these tests (it turned red, its log line in the scratch STATE_DIR).
+unset TMUX_PANE
 S() { "$HERE/tools/state.sh" -p t "$@"; }
 fail=0
 check() { if [ "$2" = 0 ]; then echo "ok    $1"; else echo "FAIL  $1"; fail=1; fi; }
@@ -188,4 +191,25 @@ S --as nobody status 2>/dev/null; rc=$?; [ $rc = 2 ]; check "status with no stat
 cp "$T/s1.orig" "$F"; sed -i '/^Waits on:/d' "$F"
 S --as s1 status --waits "job x" >/dev/null
 [ "$(sed -n '/^Updated:/{n;n;p}' "$F")" = "Waits on: job x" ]; check "status --waits inserts the line after Updated: when there is none" $?
+
+# a handoff's red tab mark: only when no other session's watch runs
+printf '#!/bin/sh\necho "$1" >> "%s"\n' "$T/marks" > "$T/mark.sh"; chmod +x "$T/mark.sh"
+M() { TMUX_PANE=%9 STATE_TMUX_MARK=$T/mark.sh S "$@"; }
+rm -f "$T/marks"; M --as a event handoff 'x'
+[ "$(cat "$T/marks" 2>/dev/null)" = on ]; check "a handoff with no watch running marks the window" $?
+rm -f "$T/marks"; S --as a event handoff 'x'
+[ ! -e "$T/marks" ]; check "a handoff outside tmux marks nothing" $?
+S --as drv watch -w 20 >/dev/null & wp=$!; sleep 1
+[ -f "$D/watch.drv.pid" ]; check "a running watch keeps its pid file" $?
+rm -f "$T/marks"; M --as a event handoff 'x'
+[ ! -e "$T/marks" ]; check "a handoff while another session's watch runs leaves the tab alone" $?
+wait $wp
+[ ! -e "$D/watch.drv.pid" ]; check "the watch removes its pid file when it ends" $?
+echo 99999999 > "$D/watch.old.pid"; rm -f "$T/marks"; M --as a event handoff 'x'
+[ "$(cat "$T/marks" 2>/dev/null)" = on ]; check "a stale pid file (its process gone) does not count" $?
+rm -f "$D/watch.old.pid"
+S --as a watch -w 20 >/dev/null & wp=$!; sleep 1
+rm -f "$T/marks"; M --as a event handoff 'x'
+[ "$(cat "$T/marks" 2>/dev/null)" = on ]; check "the session's own watch does not count" $?
+wait $wp
 exit $fail

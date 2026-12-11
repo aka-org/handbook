@@ -60,8 +60,14 @@ nothing but the driver. A round:
    to the next round; releases stay the sessions' own reports in their
    status files. A `handoff` line means a session
    reached its handoff line and ended its turn with its status file
-   written: the driver asks the owner, then restarts it (`--stop`, then
-   `--detach --fresh`), a restart the owner may defer.
+   written: the driver restarts it (`sessions.sh --fresh NAME --force`, or
+   `--stop`, then `--detach --fresh`), a restart the owner may defer. The
+   restart is asked with one prompt, the restart command's own permission
+   prompt (the role rules ask before it): the driver writes the reason in
+   its reply and runs the command at once; approving restarts, declining
+   lets the session carry on. No question dialog before it, which would ask
+   the same thing twice (owner, 11 Dec). Other decisions still go through
+   the question dialog.
 2. Stop a session that has met its "Done when" (and close it, if
    temporary) or reached its budget; when the owner means to merge its
    pull request at once, leave it running until the merge and its own
