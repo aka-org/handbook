@@ -21,7 +21,9 @@
 #                                       (near-handoff: the context hook, 30k
 #                                       below the brief's `Handoff:` line;
 #                                       an event of handoff warns when the
-#                                       session's status file is over 6 KB)
+#                                       session's status file is over 6 KB,
+#                                       and marks the tmux window red only
+#                                       when no other session's watch runs)
 #   event KIND --file F                 the same, the detail read from file F:
 #                                       the role rules match a command's whole
 #                                       text, so a detail quoting a refused
@@ -38,7 +40,8 @@
 #                                       done; lines
 #                                       of the watcher's own
 #                                       session are skipped); prints it; exit 75 after
-#                                       SECS. The driver's free watch: a
+#                                       SECS; keeps coord/watch.<session>.pid
+#                                       while it runs. The driver's free watch: a
 #                                       background Bash, no turn until a line
 #   wait KIND [PATTERN] [-w SECS]       block until an event of KIND whose line
 #                                       contains PATTERN exists (one that is
@@ -119,6 +122,20 @@ live_sessions() {
   timeout 15 claude agents --json 2>/dev/null | jq -r '.[].name // empty' 2>/dev/null
 }
 
+# Whether another session's `watch` runs for this project: each watch keeps
+# coord/watch.<session>.pid while it runs. A file whose process is gone (or
+# is no longer a state.sh) is stale and does not count.
+watched() {
+  local f p
+  for f in "$D"/watch.*.pid; do
+    [ -f "$f" ] && [ "$f" != "$D/watch.$me.pid" ] || continue
+    p=$(cat "$f" 2>/dev/null)
+    case "$p" in ''|*[!0-9]*) continue ;; esac
+    grep -qa state.sh "/proc/$p/cmdline" 2>/dev/null && return 0
+  done
+  return 1
+}
+
 cmd=${1:-}; [ -n "$cmd" ] || die "no command (see the header)"; shift
 case "$cmd" in
   slot)
@@ -167,9 +184,12 @@ case "$cmd" in
     printf '%s %s %s %s\n' "$(now)" "$me" "$kind" "$(oneline "$*")" >> "$LOG"
     if [ "$kind" = stop ] || [ "$kind" = "done" ]; then "$0" -p "$PROJECT" --as "$me" release; fi
     # A handoff: the session is at its fresh-start line and ends its turn; the
-    # driver's watch restarts it, and with no driver the window's `!` mark
-    # tells the owner to run `cs --fresh NAME`.
-    if [ "$kind" = handoff ] && [ -n "${TMUX_PANE:-}" ]; then "$HERE/tmux-mark.sh" on </dev/null >/dev/null 2>&1; fi
+    # driver's watch restarts it, and only with no watch running (no driver)
+    # does the window's `!` mark tell the owner to run `cs --fresh NAME`: with
+    # one, the mark would be a red tab with no prompt behind it.
+    if [ "$kind" = handoff ] && [ -n "${TMUX_PANE:-}" ] && ! watched; then
+      "${STATE_TMUX_MARK:-$HERE/tmux-mark.sh}" on </dev/null >/dev/null 2>&1
+    fi
     # The next start reads the status file whole: trim it now, not at the start.
     if [ "$kind" = handoff ] && [ -n "${top:-}" ] && [ -f "$top/notes/status/$me.md" ]; then
       n=$(wc -c < "$top/notes/status/$me.md")
@@ -198,6 +218,8 @@ print("%s: %s -- %s" % (d.get("tool_name", "?"), " ".join(str(what).split())[:16
     done
     [ ${#kinds[@]} -gt 0 ] || kinds=(blocked-command clash handoff near-handoff pr-merged ci-red stop "done")
     skip=$me; [ "$skip" = unknown ] && skip=""
+    # Seen by `watched` (a handoff's tab mark is left out while one runs).
+    wpid=$D/watch.$me.pid; echo $$ > "$wpid"; trap 'rm -f "$wpid"' EXIT
     from=$(wc -l < "$LOG")
     end=$(( ${secs:+$(date +%s)+secs} + 0 ))
     while :; do
