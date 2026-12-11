@@ -56,8 +56,16 @@ when empty.
 
 ## Units
 Each unit is sized to end under the `Handoff:` line (150k when unset; the status files' per-unit figures of earlier units, a table that builds up); at the line the session hands off and restarts fresh on the same branch (sessions.md, "Starting, stopping, resuming").
-1. **<unit>** (backlog `## <section>`, "<item's own wording>"): what to do,
-   what to measure first, which part of the backlog item it closes and which
+Each unit starts with its "Still open?" step, run before anything else: the
+item may be done on main or its figures measured on older code. A figure
+the unit needs is measured there, never copied from the backlog or the plan,
+and a before/after compares against a fresh run on main, not a stored
+baseline. `tools/brief-lint.py` flags a copied figure, a "to confirm" line
+and a unit without the step.
+1. **<unit>** (backlog `## <section>`, "<item's own wording>"). Still open?
+   <`git log origin/main -- <paths>`, the code on main, the item's source
+   status file; what says it is done>. Then: what to do, what to measure
+   first (on main), which part of the backlog item it closes and which
    stays open.
 
 ## Done when

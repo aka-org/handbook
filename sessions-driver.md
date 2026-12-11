@@ -382,6 +382,16 @@ What costs the plan's usage, measured on this workstation's transcripts
 - **A brief names pages and files, never the backlog whole** (135 KB, about
   36k tokens): a session greps the item it needs. A brief over 8 KB or a
   status file over 6 KB is trimmed first (the launcher says so at a start).
+- **A brief hands over checks, not state.** Each unit starts with its
+  "Still open?" step (`templates/brief.md`, "Units"): a backlog figure, a
+  "to confirm" line or an item's status copied into a brief has turned out
+  stale often enough (an item already done on main, an old baseline) that
+  the session re-reads it on main first. `tools/brief-lint.py BRIEF` flags
+  a copied figure, a "to confirm" line and a unit without the step; the
+  driver runs it after writing a brief, and the launcher shows its first
+  findings before a new session's start (a warning: the session starts).
+  A figure the driver measured on main for the brief carries
+  `brief-lint: ok` and where it was measured.
 - **Questions before a brief**: what the owner can answer without
   reading code is settled with the driver before the brief; what needs
   looking into is the new session's unit 0, asked in its window in one

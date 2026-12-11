@@ -21,6 +21,15 @@ head -c 7000 /dev/zero | tr '\0' x > "$T/repos/proj/notes/status/adhoc-x.md"
 err=$(HOME=$T REPOS_DIR=$T/repos "$HERE/sessions.sh" --dry-run "$T/repos/proj" adhoc-x 2>&1 >/dev/null)
 echo "$err" | grep -q 'status file is 7 KB'; ok "an over-6 KB status file is warned about" $?
 
+# A new session's brief is linted: a finding is a warning, the start goes on.
+echo "$err" | grep -q 'brief-lint'; ok "a brief without findings gives no brief-lint warning" $((! $?))
+printf 'Role: worker\n\n## Units\n1. **A.** The backlog says 53.7 ms.\n' > "$T/repos/proj/notes/next_agent_brief_adhoc-x.md"
+all=$(HOME=$T REPOS_DIR=$T/repos "$HERE/sessions.sh" --dry-run "$T/repos/proj" adhoc-x 2>&1)
+echo "$all" | grep -q 'the brief has 2 brief-lint finding(s)'; ok "a brief's findings are counted in a warning" $?
+echo "$all" | grep -q '^  line 4: .*53.7 ms'; ok "the warning shows a finding with its line" $?
+echo "$all" | grep -q 'adhoc-x: starting'; ok "a brief with findings is still started" $?
+echo "Role: worker" > "$T/repos/proj/notes/next_agent_brief_adhoc-x.md"
+
 # The driver's first prompt names an absolute path.
 fn=$(grep '^first_extra()' "$HERE/sessions.sh")
 out=$(HANDBOOK=/h/book bash -c "$fn; first_extra driver")
