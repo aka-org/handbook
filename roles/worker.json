@@ -87,10 +87,6 @@
       "Bash({push_tool} open *)"
     ],
     "ask": [
-      "Bash({git} worktree remove*)",
-      "Bash({git} branch -D*)",
-      "Bash({git} branch -d*)",
-      "Bash({git} branch --delete*)",
       "Bash({cleanup} *)"
     ]
   },

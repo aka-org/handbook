@@ -10,16 +10,6 @@ removed; the rule it made is the record. How the labels are kept true:
 
 ## Rules and templates
 
-- **The brief template names `cleanup.sh`** `solo` `defined`. A brief's
-  "Done when" says "remove the worktree and branch" without the tool, so a
-  session improvises the steps (1 Dec: ops' `git push origin --delete` hit
-  its deny rule). Done when `templates/brief.md`'s cleanup step names
-  `tools/cleanup.sh <worktree> <branch>...`.
-- **A bare `git worktree remove` / `git branch -D` denied** `owner` `defined`.
-  The worker role asks for them today (`roles/worker.json`, "ask"), so a
-  session can still go round `cleanup.sh`. Proposed: deny them, so
-  `cleanup.sh` is the one path (a rule a session keeps missing becomes a
-  tool). Needs the owner's yes: it removes a prompt the owner can approve.
 - **A worker's `--apply` against a local target** `owner` `idea`. A worker's
   unit that ends in a workstation or minikube `--apply`
   (`ops/checks/install.sh --apply`; R-data's rollback step against

@@ -50,7 +50,7 @@ building it.
 Small jobs the driver collected, done first, each after the owner's
 approval prompt (sessions.md, "A session's work"); leave the section out
 when empty.
-- <`git worktree remove ../<repo>-<x>` and `git branch -D <x>` -- shipped in #<n>>
+- <`~/repos/handbook/tools/cleanup.sh ../<repo>-<x> <x>` -- shipped in #<n> (the only cleanup path: a bare `git worktree remove` / `git branch -D` is denied)>
 
 ## Units
 Each unit is sized to end under ~150k tokens of context (the status files' per-unit figures of earlier units, a table that builds up); at 150k the session hands off and restarts fresh on the same branch (sessions.md, "Starting, stopping, resuming").
@@ -64,6 +64,7 @@ Each unit is sized to end under ~150k tokens of context (the status files' per-u
 - [ ] docs and changelog updated; backlog: done items removed, partial closure named
 - [ ] runbook written or updated, if an operation changed
 - [ ] PR open with Summary / Changes / Checked / Deploy notes; status file current
+- [ ] after the owner's merge: worktree and branch removed with `~/repos/handbook/tools/cleanup.sh ../<repo>-<name> <name>` (the only cleanup path)
 
 ## Stop and ask when
 <what is the user's call here: money, production, a settled decision, a heavy local job>

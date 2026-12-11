@@ -102,8 +102,11 @@
   by the session the driver names, after an ask.
 - **A worktree is removed once its branch has shipped**, along with its
   local branch. The next session that starts does it as housekeeping, or
-  `ops` does it. Both commands ask the owner (`git worktree remove`, `git
-  branch -D`).
+  `ops` does it, with one command that asks the owner once:
+  `~/repos/handbook/tools/cleanup.sh <worktree> <branch>...`. It refuses a
+  dirty worktree and a branch with commits not on `origin/main`, so it
+  cannot remove work that has not merged. The role rules deny a bare `git
+  worktree remove` and `git branch -d/-D`: `cleanup.sh` is the only path.
 
 ## Dependencies
 

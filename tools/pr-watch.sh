@@ -5,6 +5,7 @@
 # the session is woken once, when the command exits.
 #
 #   pr-watch.sh [-R OWNER/REPO] [-i SECS] [-t HOURS] [-u] NUMBER
+#   pr-watch.sh --once NUMBER [-R OWNER/REPO]
 #
 #   -R  the repository (default: the current directory's GitHub repository)
 #   -i  seconds between checks (default 60)
@@ -30,6 +31,17 @@
 #   timeout   5     -t passed with none of the above
 #   error     6     five checks in a row failed to read the pull request
 #
+# --once is the one status read of a pull request (the open-pr and release
+# skills name it; no `gh pr view` / `gh pr checks` of one's own): one read,
+# one line "<time> <repo>#<n> <kind> <state>, <mergeable>, <k> checks, <m>
+# not finished green[, red: ...][, pending: ...]", no event written. Its kind
+# and exit code are the table's, judged on that read alone (merged, closed,
+# conflict, red when any check is red, green when every check has finished
+# without a failure or there is none), plus
+#   pending   7     a check has not finished and none is red
+# and error 6 when the read fails three times (3 s apart). Options may come
+# before or after the number.
+#
 # A check already red at the baseline, required or not, is named once on the
 # "watching" line ("red at the start: ...") and then waited on: a blocked pull
 # request (a required check red until something else lands) stays watched, and
@@ -49,16 +61,20 @@
 # isRequired, which a repository without branch rules reports as false for
 # every check. It reads GitHub only; it changes nothing there.
 set -u
-repo=; every=60; hours=8; until_merged=
+repo=; every=60; hours=8; until_merged=; once=; n=
 usage() { sed -n '2,/^set -u/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit "${1:-0}"; }
-while getopts R:i:t:uh o; do
-  case $o in
-    R) repo=$OPTARG ;; i) every=$OPTARG ;; t) hours=$OPTARG ;; u) until_merged=1 ;;
-    h) usage 0 ;; *) usage 64 >&2 ;;
+# Options before or after the number (`--once 7 -R o/r` as well as `-R o/r 7`).
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --once) once=1; shift ;;
+    -R|-i|-t) [ $# -ge 2 ] || usage 64 >&2
+       case "$1" in -R) repo=$2 ;; -i) every=$2 ;; -t) hours=$2 ;; esac; shift 2 ;;
+    -u) until_merged=1; shift ;;
+    -h|--help) usage 0 ;;
+    -*) usage 64 >&2 ;;
+    *) [ -z "$n" ] || usage 64 >&2; n=$1; shift ;;
   esac
 done
-shift $((OPTIND - 1))
-n=${1:-}
 case "$n" in ''|*[!0-9]*) echo "pr-watch.sh: a pull request number is needed" >&2; exit 64 ;; esac
 case "$every$hours" in *[!0-9.]*) echo "pr-watch.sh: -i and -t take numbers" >&2; exit 64 ;; esac
 [ -n "$repo" ] || repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null) \
@@ -91,6 +107,27 @@ say() {
   case "$1" in merged) record pr-merged "merged" ;; red) record ci-red "$2" ;; esac
   echo "$(date '+%F %R %Z') $repo#$n $1 $2"; exit "$3"
 }
+
+if [ -n "$once" ]; then
+  tries=0
+  until now=$(read_pr) && [ -n "$now" ]; do
+    tries=$((tries + 1)); [ "$tries" -lt 3 ] || { echo "$(date '+%F %R %Z') $repo#$n error could not read the pull request 3 times"; exit 6; }
+    sleep "${PR_WATCH_RETRY:-3}"
+  done
+  state=$(sed -n 's/^S //p' <<<"$now"); merge=$(sed -n 's/^M //p' <<<"$now")
+  checks=$(grep '^C ' <<<"$now" | cut -c3-)
+  total=$(grep -c . <<<"$checks"); notok=$(( total - $(grep -c '^ok ' <<<"$checks") ))
+  names() { grep "^$1 " <<<"$checks" | cut -d' ' -f2- | sed 's/^\(required\|optional\) \(.*\)/\2 (\1)/' | paste -sd, -; }
+  red=$(names red); pend=$(names pending)
+  if [ "$state" = MERGED ]; then kind=merged; code=0
+  elif [ "$state" = CLOSED ]; then kind=closed; code=1
+  elif [ "$merge" = CONFLICTING ]; then kind=conflict; code=2
+  elif [ -n "$red" ]; then kind=red; code=3
+  elif [ "$notok" -eq 0 ]; then kind=green; code=4
+  else kind=pending; code=7; fi
+  echo "$(date '+%F %R %Z') $repo#$n $kind $state, $merge, $total checks, $notok not finished green${red:+, red: $red}${pend:+, pending: $pend}"
+  exit "$code"
+fi
 
 base=; fails=0; deadline=$(( $(date +%s) + ${hours%.*} * 3600 ))
 while :; do
