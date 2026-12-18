@@ -53,7 +53,7 @@
       "Edit(**/*.{ext})",
       "Edit({repo}/**/*.{ext})",
       "Edit({repo}/*.{ext})",
-      "Edit(**/{edit_path})",
+      "Edit(**/{edit_file})",
       "Edit({repo}/{edit_path})",
       "Bash({path}* --apply*)",
       "Bash({git} commit*)",
