@@ -2,14 +2,19 @@
 """Pushes a branch and opens its pull request, for work a person reviews.
 
     ghpr open  REPO_DIR --title TITLE [--body-file FILE] [--draft]
+    ghpr body  REPO_DIR NUMBER FILE  (replaces pull request NUMBER's body with FILE's text)
     ghpr checks REPO_DIR
     ghpr token REPO_DIR          (prints nothing secret: only whether a token can be minted)
 
 `open` pushes REPO_DIR's current branch to origin over SSH and opens a pull
 request against the repository's default branch, or reports the one already
-open. It refuses to push the default branch, never force-pushes, never
-merges and never tags: merging stays with the reviewer. `checks` lists the
-check runs of the branch's newest commit.
+open. It refuses to push the default branch, never merges and never tags:
+merging stays with the reviewer. The push is `--force-with-lease`, so a
+branch the session rebased onto a newer default branch goes up, and a
+branch someone else pushed to since the last fetch is refused. `body` sets a
+pull request's description through the REST API (`gh pr edit` fails on
+GitHub's Projects (classic) deprecation). `checks` lists the check runs of
+the branch's newest commit.
 
 The push uses the SSH key named by GHPR_SSH_KEY, else by SSH_KEY in
 ~/.config/aka-org/config.env (or $AKA_CONFIG); with neither, ssh uses its own
@@ -137,6 +142,20 @@ def ssh_key():
     return None
 
 
+def push(repo, branch, env=None):
+    """Pushes BRANCH to origin and sets its upstream. The lease (origin's
+    branch must still be where the last fetch saw it) lets a rebased branch
+    replace its earlier push without overwriting anyone else's."""
+    subprocess.run(["git", "-C", repo, "push", "--force-with-lease", "-u", "origin", branch], check=True, env=env)
+
+
+def set_body(args):
+    repo_slug = slug(args.repo)
+    token = installation_token(repo_slug)
+    pr = call("PATCH", f"/repos/{repo_slug}/pulls/{args.number}", token, {"body": open(args.file).read()})
+    print(f"body updated: {pr['html_url']}")
+
+
 def open_pr(args):
     repo_slug = slug(args.repo)
     token = installation_token(repo_slug)
@@ -145,7 +164,7 @@ def open_pr(args):
         sys.exit("uncommitted changes to tracked files: commit them first")
     key = ssh_key()
     env = {**os.environ, "GIT_SSH_COMMAND": f"ssh -i {key} -o IdentitiesOnly=yes"} if key else os.environ
-    subprocess.run(["git", "-C", args.repo, "push", "-u", "origin", branch], check=True, env=env)
+    push(args.repo, branch, env)
     owner = repo_slug.split("/")[0]
     existing = call("GET", f"/repos/{repo_slug}/pulls?head={owner}:{branch}&state=open", token)
     if existing:
@@ -193,6 +212,8 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("open"); p.add_argument("repo"); p.add_argument("--title", required=True)
     p.add_argument("--body-file"); p.add_argument("--draft", action="store_true"); p.set_defaults(run=open_pr)
+    p = commands.add_parser("body"); p.add_argument("repo"); p.add_argument("number", type=int)
+    p.add_argument("file"); p.set_defaults(run=set_body)
     p = commands.add_parser("checks"); p.add_argument("repo"); p.set_defaults(run=checks)
     p = commands.add_parser("token"); p.add_argument("repo"); p.set_defaults(run=token_check)
     args = parser.parse_args()

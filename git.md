@@ -62,9 +62,12 @@
 - **Pushing and opening**: every session pushes its own branch (`git
   push`) and opens its pull request with the push tool (`PUSH_TOOL`,
   `open DIR --title ... --body-file ...`). The owner reviews and merges.
-- **Editing an open pull request's body**: `gh api -X PATCH
-  repos/OWNER/REPO/pulls/N -F body=@file`, not `gh pr edit --body-file`
-  (it reads a retired GraphQL field and fails).
+  `open` pushes with `--force-with-lease`, so a branch rebased onto
+  `origin/main` goes up again without a separate force-push, and a branch
+  someone else pushed to is refused.
+- **Editing an open pull request's body**: `PUSH_TOOL body DIR N FILE`, or
+  `gh api -X PATCH repos/OWNER/REPO/pulls/N -F body=@file`; not `gh pr edit
+  --body-file` (it reads a retired GraphQL field and fails).
 - **Force-push** only with `--force-with-lease`, only to your own pull
   request branch before it merges, to fold a review fix into its commit.
   Never to `main`, never after a merge.

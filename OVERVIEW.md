@@ -198,7 +198,7 @@ the push tool) is read by our scripts and is not a Claude Code layer.
 | `tools/statusline.sh`, `tmux-mark.sh` | the status line (context, plan use); every mark change is logged to `<STATE_DIR>/tmux-marks.log` (when, window, old to new, action, hook message); the tab colours: red a question, pale yellow a fresh start due, pale green a finished turn not yet looked at (in that order of precedence) |
 | `tools/commit-check.py`, `role-tests.py`, `role-settings-tests.py`, `status-time.py` | the checks above; the role files' skill and agent-type cuts are tested by `role-settings-tests.py`; the launcher by `sessions-tests.sh` |
 | `tools/claude-settings.sh`, `automode.py`, `config.sh` | apply the shared settings; fill auto mode's text; read `config.env` |
-| `tools/ghpr` | push a branch and open its pull request as a GitHub App (never merges, never pushes `main`) |
+| `tools/ghpr` | push a branch (with a lease) and open its pull request as a GitHub App, set a pull request's body (never merges, never pushes `main`); `ghpr-tests.py` |
 | `tools/pr-watch.sh` | wait on a pull request with no turn spent; one line and exit when it merges, closes, conflicts, or a check turns red or all green; 8-hour cap |
 | `tools/wait.sh` | the one way to wait: `pr N [--until merged]`, `job NAME`, `build ID` as a background command; writes the status file's `Waits on:` line, exits on what needs action (`wait-tests.sh`) |
 | `tools/worktrees.sh` | a repository's worktrees: dirty, unshipped, PR, which session names them; `--apply` removes the finished ones |
