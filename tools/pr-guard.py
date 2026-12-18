@@ -43,8 +43,11 @@ same tree keepalive.py reads).
 "Covers a `Waits on:` line" (the one wait check): `Waits on: nothing ...`,
 a hand-off (below) or a line without a job, build, CI, checks, deploy or
 `#<n>` needs no wait. A line naming `job NAME` needs `wait.sh ... job NAME`
-running under the session, `build ID` a `wait.sh ... build ID`, `#<n>` a
-`pr-watch.sh` on n (wait.sh runs one); a line naming only the kind ("the
+running under the session, `build ID` a `wait.sh ... build ID`, its first
+`#<n>` a `pr-watch.sh` on n (wait.sh runs one) unless `gh` reads that pull
+request as merged or closed (a later `#<n>` is context, "see #9"; a
+repository named just before it, `handbook #31` or `aka-org/handbook#31`,
+is where it is looked up, else the session's directory); a line naming only the kind ("the
 teams job", "CI") needs any wait.sh, pr-watch.sh or deploy watch running.
 `tools/wait.sh` writes the line itself and sets it to `nothing` when it
 ends, so a session using it never meets this check. The turn's last message
@@ -235,9 +238,31 @@ def waits_line(status: str) -> str:
     return ""
 
 
-def unwatched_wait(waits: str, cmdlines: list[str]) -> str | None:
+WAIT_PR = re.compile(r"(?:\b([\w.-]+/)?([\w.-]+)\s*)?#(\d+)")
+
+
+def pr_is_open(n: int, repo: str | None, cwd: str = "") -> bool:
+    """Whether pull request N is open: in REPO when it is owner/name, in
+    the checkout REPOS_DIR/REPO when REPO names one (the word before `#<n>`
+    may be any word: "the merge of #3"), else in the repository at CWD. Any
+    failure to read counts as open, so the guard keeps asking for its wait."""
+    cmd = ["gh", "pr", "view", str(n), "--json", "state", "-q", ".state"]
+    if repo and "/" in repo:
+        cmd += ["-R", repo]
+    elif repo and (repos_dir() / repo / ".git").exists():
+        cwd = str(repos_dir() / repo)
+    try:
+        r = subprocess.run(cmd, cwd=cwd or None, capture_output=True, text=True, timeout=15)
+    except (subprocess.SubprocessError, OSError):
+        return True
+    return r.returncode != 0 or r.stdout.strip() not in ("MERGED", "CLOSED")
+
+
+def unwatched_wait(waits: str, cmdlines: list[str], is_open=None) -> str | None:
     """The `wait.sh` command a `Waits on:` line asks for when no running
-    wait covers it, else None (see "Covers a `Waits on:` line" above)."""
+    wait covers it, else None (see "Covers a `Waits on:` line" above).
+    IS_OPEN(n, repo) says whether the first `#<n>` is still open (None: not
+    looked up, taken as open)."""
     if not waits or waits.lower().startswith("nothing") or HANDOFF.search(waits):
         return None
     waiting = [c for c in cmdlines if ANY_WAIT.search(c)]
@@ -251,10 +276,14 @@ def unwatched_wait(waits: str, cmdlines: list[str]) -> str | None:
         targets += 1
         if not any(re.search(rf"wait\.sh\b.*\bbuild\s+{re.escape(m.group(1))}", c) for c in waiting):
             missing.append(f"{WAIT} build {m.group(1)}")
-    for n in dict.fromkeys(int(x) for x in re.findall(r"#(\d+)", waits)):
-        targets += 1
-        if n not in running:
-            missing.append(f"{WAIT} pr -R OWNER/REPO {n} --until merged")
+    first = WAIT_PR.search(waits)
+    if first:
+        n = int(first.group(3))
+        repo = (first.group(1) or "") + (first.group(2) or "") or None
+        if is_open is None or is_open(n, repo):
+            targets += 1
+            if n not in running:
+                missing.append(f"{WAIT} pr -R OWNER/REPO {n} --until merged")
     if missing:
         return "; ".join(missing)
     if targets or not WAIT_KIND.search(waits) or waiting:
@@ -346,7 +375,7 @@ def on_stop(data: dict, state=session_state) -> dict | None:
     prs, running, handed, waits, cmds = state(data)
     bare = [(s, n) for s, n in prs if not has_watch(s, n, running) and n not in handed]
     if not bare:
-        need = unwatched_wait(waits, cmds)
+        need = unwatched_wait(waits, cmds, lambda n, r: pr_is_open(n, r, data.get("cwd", "")))
         if not need:
             said = promised_wait(last_message(data), cmds)
             if not said:
@@ -390,7 +419,7 @@ def main() -> int:
             print(f"{s}#{n} {mark}")
         if not prs:
             print("no open pull requests from this session's worktrees")
-        need = unwatched_wait(waits, cmds)
+        need = unwatched_wait(waits, cmds, lambda n, r: pr_is_open(n, r, os.getcwd()))
         print(f"Waits on: {waits or '(no line)'} -- " + (f"no wait runs: {need}" if need else "covered"))
         return 0
     hooks = {"opened": on_opened, "stop": on_stop, "start": on_start}

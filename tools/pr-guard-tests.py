@@ -126,10 +126,20 @@ check("waits: R-web 19:00, a build approval asked with no wait: names wait.sh bu
       f"wait.sh build {B}" in (uw(f"the owner: approve build {B} for v0.15.0", []) or ""))
 check("waits: the same with wait.sh build running: covered",
       uw(f"the owner: approve build {B}", [f"/bin/bash /h/tools/wait.sh build {B}"]) is None)
-check("waits: ops 11:2x, PRs named with no watch: both named",
-      "pr -R OWNER/REPO 3 " in (uw("the owner's merge of #3 and #150", []) or "") and "150" in uw("the owner's merge of #3 and #150", []))
-check("waits: one of the two watched: only the other named",
-      "150" not in (uw("the owner's merge of #3 and #150", ["bash pr-watch.sh -R a/b -u 150"]) or "x"))
+check("waits: ops 11:2x, two PRs named with no watch: the first named, a later one is context",
+      "pr -R OWNER/REPO 3 " in (uw("the owner's merge of #3 and #150", []) or "") and "150" not in uw("the owner's merge of #3 and #150", []))
+check("waits: the first watched: covered",
+      uw("the owner's merge of #3 and #150", ["bash pr-watch.sh -R a/b -u 3"]) is None)
+check("waits: R-monitor, a finding's #N after the PR: only the PR asked for",
+      "OWNER/REPO 12 " in (uw("the merge of #12 (finding from #9, #10)", []) or "") and "9" not in uw("the merge of #12 (finding from #9, #10)", []).replace("12", ""))
+asked = []
+closed = lambda n, r: asked.append((n, r)) or False
+check("waits: R-apimem, a merged PR on the line: no wait asked", uw("the merge of #7", [], closed) is None)
+check("waits: the lookup gets the repository named before #N",
+      asked[-1] == (7, "of") and (uw("handbook #31", [], closed), asked[-1])[1] == (31, "handbook")
+      and (uw("aka-org/handbook#31", [], closed), asked[-1])[1] == (31, "aka-org/handbook"))
+check("waits: an open PR on the line: its wait asked", "31" in (uw("the merge of handbook #31", [], lambda n, r: True) or ""))
+check("pr_is_open: a failed lookup counts as open", g.pr_is_open(1, "no-such-owner-x/none", "/nonexistent") is True)
 check("waits: wait.sh's own line with its wait running: covered",
       uw("job reports-29941320 in pokechamps on prod-eu (wait.sh job reports-29941320), since 16:27 EET",
          ["/bin/bash /h/tools/wait.sh job reports-29941320"]) is None)
