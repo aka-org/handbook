@@ -46,7 +46,11 @@ prompt), slot_job (a project's own checked-in heavy jobs,
 repository-relative, that a role may run through `state.sh slot run heavy --`
 without a prompt: each is reviewed once in its pull request), repo (the project's repository glob in
 absolute-path rules), edit_path (the project's directories a role may not
-edit); edit_path also has the files every project shares.
+edit); edit_path also has the files every project shares. edit_file is
+derived: the edit_path entries with no `/` (a bare file name such as
+`CLAUDE.md`), the only ones a rule may match at any depth (`**/`); a
+directory entry such as `research/**` matched at any depth would also
+block `notes/research/`.
 """
 import argparse, itertools, json, os, re, sys
 from pathlib import Path
@@ -100,6 +104,7 @@ def build(role, fragment=None, env=None):
     for src in sources:
         for name, values in src.items():
             lists.setdefault(name, []).extend(values)
+    lists["edit_file"] = [p for p in lists.get("edit_path", []) if "/" not in p]
     perms = {}
     for k in {*base.get("permissions", {}), *frag.get("permissions", {}), *base.get("expand", {})}:
         rules = list(base.get("permissions", {}).get(k, [])) + list(frag.get("permissions", {}).get(k, []))
