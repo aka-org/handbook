@@ -78,17 +78,21 @@
 
 ## Releases
 
-- **A release is its own unit**, done by the session that built the work,
-  started fresh from its status file; `ops` only for a release batching
-  several sessions' pull requests, or one that needs production writes a
-  worker is denied.
-
-- **A pull request meant to reach production on its own carries its
-  release**: its last commit renames `CHANGELOG.md`'s `## Unreleased` to
-  the next `## X.Y.Z` (subject `Release X.Y.Z`). Merging it is the
-  release.
-- **A separate release pull request** only when several merged pull
-  requests ship together.
+- **Releases batch by default.** A pull request merges without a release
+  commit, its changelog lines under `## Unreleased`, and ships with the
+  next release.
+- **A pull request carries its own release only when its change needs
+  its own production reading**: a version run, a memory or resource
+  change. Its last commit renames `CHANGELOG.md`'s `## Unreleased` to the
+  next `## X.Y.Z` (subject `Release X.Y.Z`); merging it is the release.
+  A release is its own unit, done by the session that built the work,
+  started fresh from its status file.
+- **`main` stays close to production**: a release goes out once
+  unreleased work has waited a day, and before any version run, so its
+  before/after reading holds only its own change.
+- **A batch is released by the next releasing session, or `ops`** (also
+  for a release that needs production writes a worker is denied). Its
+  deploy watch reads each change in the batch.
 
 ## Branches and worktrees
 

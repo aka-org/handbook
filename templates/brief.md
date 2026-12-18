@@ -29,8 +29,9 @@ the session itself stops at <N+Y>% of the week and reports what is left.
 
 ## Ships as
 - PR(s): <one branch and one PR for every unit that ships in the same window, a commit per unit; a separate PR only for work that ships at a different time, and why>. The PR opens only when every unit that ships together is done and the owner has OK'd the whole of it running locally; until then the branch may be pushed for safety, with no PR (git.md, "One session, one branch").
-- Releases: <yes, with its own Release X.Y.Z commit last / no (docs, CI) /
-  batched with <other PR or session>>
+- Releases: <batched (the default: ships with the next release) / its own
+  Release X.Y.Z commit last (a version run, a memory or resource change) /
+  no (docs, CI)>
 - Shared with other sessions: <files or branches another session also
   touches, and who goes first>
 
