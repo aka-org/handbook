@@ -37,7 +37,9 @@
 #                                       KINDs is appended (default
 #                                       blocked-command, clash, handoff,
 #                                       near-handoff, pr-merged, ci-red, stop,
-#                                       done; lines
+#                                       done, note: a note is how a session
+#                                       says it waits on the driver or asks
+#                                       the owner; lines
 #                                       of the watcher's own
 #                                       session are skipped); prints it; exit 75 after
 #                                       SECS; keeps coord/watch.<session>.pid
@@ -216,7 +218,7 @@ print("%s: %s -- %s" % (d.get("tool_name", "?"), " ".join(str(what).split())[:16
     while [ $# -gt 0 ]; do
       case "$1" in -w) secs=$2; shift 2 ;; *) kinds+=("$1"); shift ;; esac
     done
-    [ ${#kinds[@]} -gt 0 ] || kinds=(blocked-command clash handoff near-handoff pr-merged ci-red stop "done")
+    [ ${#kinds[@]} -gt 0 ] || kinds=(blocked-command clash handoff near-handoff pr-merged ci-red stop "done" note)
     skip=$me; [ "$skip" = unknown ] && skip=""
     # Seen by `watched` (a handoff's tab mark is left out while one runs).
     wpid=$D/watch.$me.pid; echo $$ > "$wpid"; trap 'rm -f "$wpid"' EXIT

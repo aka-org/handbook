@@ -78,8 +78,10 @@ tail -1 "$D/events.log" | grep -q ' h blocked-command Bash: skaffold run --tail 
 echo 'not json' | S --as h denied; rc=$?
 [ $rc = 0 ] && tail -1 "$D/events.log" | grep -q ' h blocked-command auto mode refused'; check "denied still logs on unreadable input, exit $rc" $?
 S watch -w 2 >/dev/null; rc=$?; [ $rc = 75 ]; check "watch ignores events already logged and times out (exit $rc)" $?
-( sleep 1; S --as a event note ignored; sleep 0.5; S --as a event clash 'web vs b' ) & out=$(S watch -w 10); rc=$?; wait
-[ $rc = 0 ] && grep -q ' a clash web vs b$' <<<"$out"; check "watch wakes on the next default-kind event, not a note" $?
+( sleep 1; S --as a event release-out ignored; sleep 0.5; S --as a event clash 'web vs b' ) & out=$(S watch -w 10); rc=$?; wait
+[ $rc = 0 ] && grep -q ' a clash web vs b$' <<<"$out"; check "watch wakes on the next default-kind event, not a release-out" $?
+( sleep 1; S --as a event note 'R: waits on the driver' ) & out=$(S watch -w 10); rc=$?; wait
+[ $rc = 0 ] && grep -q ' a note R: waits on the driver$' <<<"$out"; check "watch wakes on a note by default (a session waits on the driver)" $?
 for k in pr-merged ci-red; do
   ( sleep 1; S --as a event "$k" 'aka-org/x#7 y' ) & out=$(S watch -w 10); rc=$?; wait
   [ $rc = 0 ] && grep -q " a $k aka-org/x#7 y$" <<<"$out"; check "watch wakes on $k by default (pr-watch.sh writes it)" $?
@@ -87,8 +89,8 @@ done
 ( sleep 1; S --as a event note 'n1' ) & out=$(S watch -w 10 note); rc=$?; wait
 [ $rc = 0 ] && grep -q ' note n1$' <<<"$out"; check "watch takes the kinds to wait for" $?
 
-( sleep 1; S --as a event note 'n2'; S --as a event release-out 'v1'; sleep 0.5; S --as a event handoff 'R: unit 1 done' ) & out=$(S watch -w 10); rc=$?; wait
-[ $rc = 0 ] && grep -q ' a handoff R: unit 1 done$' <<<"$out"; check "watch's default kinds skip note and release-out" $?
+( sleep 1; S --as a event release-out 'v1'; sleep 0.5; S --as a event handoff 'R: unit 1 done' ) & out=$(S watch -w 10); rc=$?; wait
+[ $rc = 0 ] && grep -q ' a handoff R: unit 1 done$' <<<"$out"; check "watch's default kinds skip release-out" $?
 for k in stop "done"; do
   ( sleep 1; S --as a event "$k" 'R: waits on the merge' ) & out=$(S watch -w 10); rc=$?; wait
   [ $rc = 0 ] && grep -q " a $k R: waits on the merge$" <<<"$out"; check "watch wakes on $k by default (a session's end wakes the driver)" $?
