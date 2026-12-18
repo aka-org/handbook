@@ -13,10 +13,17 @@
 # It refuses, and removes nothing, when: WORKTREE is the main checkout or is
 # not a worktree of this repository; it holds uncommitted files (untracked
 # ones included; a `.venv` symlink is not counted); a BRANCH is the one
-# checked out in the main checkout; or a BRANCH holds a commit that is neither
-# on origin/main nor patch-equal to one there (`git cherry origin/main`), that
-# is, work that has not shipped. A rebase merge leaves new commits with the
-# same patches, which `git cherry` sees; `git branch -d` would not.
+# checked out in the main checkout; or a BRANCH holds work that has not
+# shipped: a commit neither on origin/main nor patch-equal to one there (`git
+# cherry origin/main`), unless every file the branch changed since its merge
+# base had the branch's change in some commit of origin/main since then: a
+# three-way merge (`git merge-file`: that commit's file, the merge base's, the
+# branch's) changes nothing and has no conflict. A file the branch deleted
+# must be gone from origin/main.
+# A rebase merge leaves new commits with the same patches, which `git cherry`
+# sees; one whose patch differs only in context (main changed lines nearby
+# first) `git cherry` misses, and the file check sees; `git branch -d` sees
+# neither.
 # A merged branch is deleted on GitHub by the repository itself: nothing is
 # pushed. Prints each step. Exit 0 done, 1 refused.
 set -u
@@ -30,11 +37,39 @@ git worktree list --porcelain | grep -qx "worktree $wt" || { echo "refused: $wt 
 dirty=$(git -C "$wt" status --porcelain | grep -v '^?? \.venv$')
 [ -z "$dirty" ] || { echo "refused: uncommitted files in $wt:" >&2; echo "$dirty" | head -5 >&2; exit 1; }
 git -C "$main" fetch -q origin 2>/dev/null
+
+# Prints the files of branch $1 whose change origin/main never had
+# (nothing: all shipped). Scratch copies go in a directory removed at the end.
+unshipped_files() {
+  local b=$1 base f c found tmp
+  base=$(git -C "$main" merge-base origin/main "$b") || { echo "(no merge base)"; return; }
+  tmp=$(mktemp -d)
+  while IFS= read -r f; do
+    if ! git -C "$main" cat-file -e "$b:$f" 2>/dev/null; then
+      git -C "$main" cat-file -e "origin/main:$f" 2>/dev/null && echo "$f"
+      continue
+    fi
+    git -C "$main" show "$b:$f" > "$tmp/ours"
+    git -C "$main" show "$base:$f" > "$tmp/base" 2>/dev/null || : > "$tmp/base"
+    found=""
+    for c in $(git -C "$main" log --format=%H "$base..origin/main" -- "$f"); do
+      git -C "$main" show "$c:$f" > "$tmp/main" 2>/dev/null || continue
+      if git merge-file -p "$tmp/main" "$tmp/base" "$tmp/ours" > "$tmp/merged" 2>/dev/null \
+         && cmp -s "$tmp/merged" "$tmp/main"; then found=1; break; fi
+    done
+    [ -n "$found" ] || echo "$f"
+  done < <(git -C "$main" diff --name-only "$base" "$b")
+  rm -rf "$tmp"
+}
 for b in "$@"; do
   git -C "$main" rev-parse -q --verify "refs/heads/$b" >/dev/null || { echo "refused: no local branch $b" >&2; exit 1; }
   [ "$(git -C "$main" symbolic-ref --short HEAD)" != "$b" ] || { echo "refused: $b is checked out in the main checkout" >&2; exit 1; }
   open=$(git -C "$main" cherry origin/main "$b" | grep -c '^+')
-  [ "$open" = 0 ] || { echo "refused: $b has $open commit(s) not on origin/main" >&2; exit 1; }
+  if [ "$open" != 0 ]; then
+    files=$(unshipped_files "$b")
+    [ -z "$files" ] || { echo "refused: $b has $open commit(s) not on origin/main; its files not there as it has them: $(head -5 <<<"$files" | tr '\n' ' ')" >&2; exit 1; }
+    echo "$b: $open commit(s) differ from origin/main's only in context; every file it changed is there as it has it"
+  fi
 done
 rm -f "$wt/.venv" 2>/dev/null
 git -C "$main" worktree remove "$wt" && echo "removed worktree $wt" || exit 1
