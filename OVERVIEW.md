@@ -65,7 +65,8 @@ a design choice. Review material is a Markdown file plus a rendered copy
 opened for reading (`tools/render-review.sh`).
 
 **One piece of work, one worktree, one pull request**, tidied into a few
-commits by area, the release commit last. Releases are a skill: the version
+commits by area. Releases batch: a pull request carries its own release
+commit only when its change needs its own production reading. Releases are a skill: the version
 commit, the pull request, the owner's merge, the tag, the owner's approval of
 the build, then a read-only watch of production. ([git.md](git.md))
 

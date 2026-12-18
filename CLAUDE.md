@@ -58,7 +58,9 @@ beside it (the handbook checkout, `HANDBOOK_DIR`, by default
   characters (`web: draw win-rate noise as a band`). The commit check
   holds it.
 - **One pull request per piece of work**, tidied into a few commits by
-  area, the release commit last. Details: [git.md](git.md).
+  area; releases batch by default, and a pull request carries its own
+  release commit, last, only when its change needs its own production
+  reading. Details: [git.md](git.md).
 - **Comments and docstrings** are written for a reader with no memory of
   the repository. They carry no history and no session or date markers
   ([writing.md](writing.md)).
