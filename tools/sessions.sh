@@ -79,8 +79,8 @@
 # shell of an ended session is replaced. The old transcript stays on disk.
 # NAME is the only session the run touches.
 #
-# --stop NAME ends a running session cleanly: `/exit` is typed into its
-# window, its claude process is waited for (up to 60 seconds), and only then
+# --stop NAME ends a running session cleanly: its input box is cleared
+# (refused when text stays there), `/exit` is typed into its window, its claude process is waited for (up to 60 seconds), and only then
 # is the window closed; a session that doesn't exit (a prompt waiting on a
 # choice) is left running, said so, and its window kept. Its record stays,
 # so a later run resumes it (or `--fresh` starts it anew). Before that it
@@ -108,8 +108,10 @@
 # three: the session's state (running or stopped, and busy / idle from
 # `claude agents --json`), its window (found with or without the "!" or "+"
 # mark tmux shows before its name), its status file's Updated: and Waits on:
-# lines and its "Waiting on the user" items, and the last LINES (default 15)
-# lines of its pane (blank lines and rules left out). Read-only; repeat --peek for several sessions.
+# lines and its "Waiting on the user" items, the last LINES (default 15)
+# lines of its transcript (blank lines and rules left out), and apart from
+# them its input box: text typed there and not sent is nobody's message yet.
+# Read-only; repeat --peek for several sessions.
 #
 # --list prints each session of the project (a brief in notes/ or a record):
 # its state -- `running` (a live claude process with the recorded id),
@@ -300,6 +302,32 @@ pane_has_claude() {
     END { for (p in L) { q = p; while (q + 0 > 1) { if (q == root) { print 1; exit } q = par[q] } } }'
 }
 
+# A Claude Code pane ends with its input box: a rule line, the input lines
+# (the first one starts with "❯"), a rule line, then the status lines. On
+# stdin a pane captured with its styles (`capture-pane -p -e`); `transcript`
+# prints what is above the box, `input` the text typed in the box and not
+# yet sent (nothing when it is empty: the dim placeholder hint an empty box
+# shows is left out).
+# With no box found, `transcript` prints the whole screen and `input` nothing.
+pane_part() {
+  awk -v part="$1" '
+    BEGIN { rule = "────────────────────"; mark = "❯" }
+    { raw = $0; t = raw; gsub(/\033\[2m[^\033]*/, "", t); gsub(/\033\[[0-9;]*m/, "", t); gsub(/\033\[[0-9;]*m/, "", raw)
+      line[NR] = raw; typed[NR] = t; if (index(raw, rule) == 1) r[++k] = NR }
+    END {
+      top = 0; bottom = 0
+      for (i = k; i > 1; i--) if (r[i] - r[i - 1] > 1 && index(line[r[i - 1] + 1], mark) == 1) {
+        top = r[i - 1]; bottom = r[i]; break
+      }
+      if (part == "transcript") { last = top ? top - 1 : NR; for (i = 1; i <= last; i++) print line[i]; exit }
+      for (i = top + 1; top && i < bottom; i++) {
+        s = typed[i]; if (i == top + 1) s = substr(s, length(mark) + 1)
+        gsub(/\302\240/, " ", s); sub(/^ +/, "", s); sub(/ +$/, "", s)
+        if (s != "") print s
+      }
+    }'
+}
+
 # The tmux window of a session: "<window id> session|note <pane pid>", empty
 # when none. Windows are found by id: a waiting one's name carries a leading
 # "!" or "+". A window counts as `session` only while its pane runs a claude
@@ -407,8 +435,15 @@ if [ ${#PEEK[@]} -gt 0 ]; then
       echo "(no status file)"
     fi
     if [ -n "$wid" ]; then
-      echo "-- last $PEEK_LINES lines of its pane:"
-      tmux capture-pane -p -t "$TMUX_SESSION:$wid" 2>/dev/null | sed 's/[[:space:]]*$//' | grep -v -e '^$' -e '^─\{20,\}' | tail -n "$PEEK_LINES"
+      screen=$(tmux capture-pane -p -e -t "$TMUX_SESSION:$wid" 2>/dev/null | sed 's/[[:space:]]*$//')
+      echo "-- last $PEEK_LINES lines of its transcript:"
+      pane_part transcript <<<"$screen" | grep -v -e '^$' -e '^─\{20,\}' | tail -n "$PEEK_LINES"
+      typed=$(pane_part input <<<"$screen")
+      if [ -n "$typed" ]; then
+        echo "-- its input box, typed and not sent (no one's message yet):"; printf '  %s\n' "$typed"
+      else
+        echo "-- its input box: empty"
+      fi
     fi
   done
   exit 0
@@ -457,6 +492,14 @@ if [ -n "$STOP" ]; then
     fi
   fi
   if $DRY; then say "$STOP: would send /exit to window $wid, wait for pid $pid, close the window"; exit 0; fi
+  # Text left in the input box would join `/exit` ("w/exit"): clear the
+  # line first (Ctrl+E, Ctrl+U), and refuse when the box still holds text.
+  for _ in 1 2 3; do tmux send-keys -t "$TMUX_SESSION:$wid" C-e C-u; done; sleep 0.5
+  typed=$(tmux capture-pane -p -e -t "$TMUX_SESSION:$wid" 2>/dev/null | sed 's/[[:space:]]*$//' | pane_part input)
+  if [ -n "$typed" ]; then
+    say "$STOP: not stopped: its input box holds text that could not be cleared: $(head -c 80 <<<"$typed" | tr '\n' ' ')"
+    say "$STOP: clear it in its window, then stop again"; exit 1
+  fi
   tmux send-keys -t "$TMUX_SESSION:$wid" -l '/exit'; sleep 1; tmux send-keys -t "$TMUX_SESSION:$wid" Enter
   for _ in $(seq 60); do
     kill -0 "$pid" 2>/dev/null || break
