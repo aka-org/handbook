@@ -45,6 +45,12 @@
   status file under about 6 KB (the launcher warns at a start). History goes
   to the archive at a unit's or phase's end; a session reads both whole at
   every start. A brief names files and sections, never the backlog whole.
+- **A brief's budget comes from the cost ledger's rows of the same kind**,
+  not from how the unit looks: a case file costs about 0.2% of the week
+  each, and a brief that guessed 0.6% for five spent 1.11% on the first.
+  Where a cheap run may answer the question, the brief runs it before the
+  heavy one. The template's "Needs from the user" names each step the role
+  rules reserve to the owner, and each external sample by path.
 
 - **Work runs in phases of a plan**, each handed to a fresh session with
   a brief.
