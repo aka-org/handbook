@@ -8,7 +8,8 @@ You're session `<name>` (`claude -n <name>`; status `<notes>/status/<name>.md`, 
 Read first: the handbook's `sessions.md` and the area pages these units
 touch (<writing / git / operations / measuring / planning / ui>); the
 project's context page, its CLAUDE.md in full, the plan's "<phase>" and each
-backlog item named below, quoted before you start. Name files and sections,
+backlog item named below (a brief of several items: each item and its tools
+are read inside its own unit, not all up front). Name files and sections,
 never the backlog or a long doc whole (the backlog is ~36k tokens: grep the
 item); a brief is under 8 KB, a status file under 6 KB. Work in a new worktree
 off `main`; first check that `main` still works (the area's check, or a
@@ -23,7 +24,9 @@ mode's refusals log themselves) or a clash; `state.sh claim` at the start
 of a unit; heavy jobs through `state.sh slot run heavy --`. Ask the owner in
 your window. <Units that wait on another session: `state.sh wait <kind> <detail>`.>
 
-**Budget:** about <N>% of the week. The driver stops the session (`sessions.sh
+**Budget:** about <N>% of the week, sized from the ledger's rows of the
+same kind (a case file about 0.2% each; a heavy replay is preceded by one
+cheap run that may answer the question), never from the unit's look. The driver stops the session (`sessions.sh
 --stop`) at its budget or when "Done when" is met, whichever comes first;
 the session itself stops at <N+Y>% of the week and reports what is left.
 
@@ -40,7 +43,11 @@ What only the user can do, known before the work starts: access (a GitHub
 App's repositories, an org setting, a cloud role), approvals (a build, an
 apply), billing, a merge order. For anything the session creates (a
 repository, a bucket, a service account): the settings it applies itself,
-matched to an existing one, and the user told what was set.
+matched to an existing one, and the user told what was set. A step the role
+rules reserve to the owner (an infrastructure apply, a build approval) is
+written as the owner's: "after the release, the owner runs the apply". An
+external sample the work needs (a real paste, a real export) is named by its
+path, or asked of the owner here; never assumed to exist.
 - <step> -- <when in the work>
 
 ## Settled decisions this touches
@@ -63,6 +70,8 @@ the unit needs is measured there, never copied from the backlog or the plan,
 and a before/after compares against a fresh run on main, not a stored
 baseline. `tools/brief-lint.py` flags a copied figure, a "to confirm" line
 and a unit without the step.
+Probes print slugs, one line per pair or case; whole objects or per-state
+output only on a flag (every later call re-reads what a probe printed).
 1. **<unit>** (backlog `## <section>`, "<item's own wording>"). Still open?
    <`git log origin/main -- <paths>`, the code on main, the item's source
    status file; what says it is done>. Then: what to do, what to measure
