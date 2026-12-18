@@ -67,6 +67,15 @@ out=$(S wait release-out 0.11.0 -w 3); rc=$?
 S wait pr-merged '#99' -w 2 >/dev/null; rc=$?; [ $rc = 75 ]; check "wait times out (exit $rc)" $?
 ( sleep 1.5; S --as a event pr-merged '#99 merged' ) & out=$(S wait pr-merged '#99' -w 10); rc=$?; wait
 [ $rc = 0 ] && grep -q '#99 merged' <<<"$out"; check "wait wakes on a later event" $?
+S --as driver event handoff "R-patch's done; R-weather next"
+S wait done R-patch -w 2 >/dev/null; rc=$?; [ $rc = 75 ]; check "wait skips a line of another kind that names the pattern (exit $rc)" $?
+S --as driver event note "R-x: done reading, R-patch next"
+S wait done -w 2 >/dev/null; rc=$?; [ $rc = 75 ]; check "wait reads the kind column, not the detail (exit $rc)" $?
+S --as R-patch event done 'unit 2 checked'
+out=$(S wait done R-patch -w 3); rc=$?
+[ $rc = 0 ] && grep -q ' R-patch done unit 2 checked$' <<<"$out"; check "wait matches the session column" $?
+( sleep 1; S --as a event note 'saw a clash earlier'; sleep 0.5; S --as a event clash 'web vs b' ) & out=$(S watch -w 10 clash); rc=$?; wait
+[ $rc = 0 ] && grep -q ' a clash web vs b$' <<<"$out"; check "watch reads the kind column, not the detail" $?
 
 # event --file, denied, watch
 printf 'ran x.sh --apply\nand push main' > "$T/detail"

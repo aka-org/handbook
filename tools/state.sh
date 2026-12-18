@@ -45,10 +45,11 @@
 #                                       SECS; keeps coord/watch.<session>.pid
 #                                       while it runs. The driver's free watch: a
 #                                       background Bash, no turn until a line
-#   wait KIND [PATTERN] [-w SECS]       block until an event of KIND whose line
-#                                       contains PATTERN exists (one that is
-#                                       already there counts); prints it;
-#                                       exit 75 after SECS
+#   wait KIND [PATTERN] [-w SECS]       block until an event of KIND (its kind
+#                                       column) whose session is PATTERN or
+#                                       whose detail contains it exists (one
+#                                       that is already there counts); prints
+#                                       it; exit 75 after SECS
 #   claim [--branch B] [--repo R] [--wait] [-w SECS] PATH...
 #                                       record that this session works on PATHs
 #                                       (repo-relative) and BRANCH; a clash with
@@ -226,7 +227,7 @@ print("%s: %s -- %s" % (d.get("tool_name", "?"), " ".join(str(what).split())[:16
     end=$(( ${secs:+$(date +%s)+secs} + 0 ))
     while :; do
       hit=$(awk -v from="$from" -v ks="${kinds[*]}" -v me="$skip" 'BEGIN { n = split(ks, K, " ") }
-        NR > from && !(me != "" && $4 == me) { for (i = 1; i <= n; i++) if ($0 ~ " " K[i] " " || $0 ~ " " K[i] "$") { print; exit } }' "$LOG")
+        NR > from && !(me != "" && $4 == me) { for (i = 1; i <= n; i++) if ($5 == K[i]) { print; exit } }' "$LOG")
       [ -n "$hit" ] && { echo "$hit"; exit 0; }
       [ -n "$secs" ] && [ "$(date +%s)" -ge "$end" ] && exit 75
       sleep 1
@@ -240,7 +241,10 @@ print("%s: %s -- %s" % (d.get("tool_name", "?"), " ".join(str(what).split())[:16
     done
     end=$(( ${secs:+$(date +%s)+secs} + 0 ))
     while :; do
-      hit=$(awk -v k="$kind" -v p="$pat" '{ if ($0 ~ " " k " " || $0 ~ " " k "$") if (p == "" || index($0, p)) l = $0 } END { print l }' "$LOG")
+      # The kind is the line's kind column, and PATTERN the session column or
+      # a part of the detail: a line of another kind that only mentions
+      # PATTERN ("handoff: R-patch's done") is not the event waited for.
+      hit=$(awk -v k="$kind" -v p="$pat" '$5 == k { d = $0; sub(/^([^ ]+ +){5}/, "", d); if (p == "" || $4 == p || index(d, p)) l = $0 } END { print l }' "$LOG")
       [ -n "$hit" ] && { echo "$hit"; exit 0; }
       [ -n "$secs" ] && [ "$(date +%s)" -ge "$end" ] && exit 75
       sleep 1
