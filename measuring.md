@@ -13,6 +13,17 @@ reaches every similar case, plain-language explaining) are in
   - Write the agreed spec as a checklist in the script's docstring.
   - A quick partial run is labelled a *rough probe* and says what it
     leaves out. Its numbers are never reported as verdicts.
+- **A probe's first line prints its population**: the scope it read (the
+  regulation, the date range, the source) and how many items. A default
+  scope picked silently is how a probe ends up measuring the wrong one.
+- **A "0 changed" or "none found" is tried on one known case first.** Feed
+  the probe an input whose answer is known to change; if it still says 0,
+  the probe reads the wrong function or field, not the data. A count is
+  also checked for what it lets in (a "would win" that counts tie-breaks,
+  a match rate of 90% that is really a loose pattern).
+- **A run not yet made has an unknown duration.** Say "duration unknown"
+  or time a small slice; never hand on a guessed "about an hour, 3 GB" as
+  if it were read.
 - **A change to a computation that regenerates published output is shaped
   on a small sample**: a few completions, a subset of jobs run directly.
   Run the full regeneration once, when the approach is settled. Each full
@@ -62,6 +73,10 @@ reaches every similar case, plain-language explaining) are in
   tool gets a row here and a check in the commit check, with its case in
   `tools/commit-check-tests.py`, the first time a mistake of its kind
   reaches a pull request.
+- **A check that checked nothing fails.** Every check prints how many
+  inputs it read, and an empty input (0 entries, a missing file, a query
+  that returned nothing) is a failure, not a pass: a check that read 0
+  entries for days and passed let releases ship unchecked.
 - **A fix reaches every similar case**: look for the same unweighted
   presence test, the same missing floor, the same unhandled edge.
 - **Keep a verification script that could be needed again.** Generalise
