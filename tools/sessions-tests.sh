@@ -75,4 +75,19 @@ out=$(HOME=$T REPOS_DIR=$T/repos TMUX="" CLAUDE_CMD=false "$HERE/sessions.sh" --
 ok "--peek prints the state, Updated, Waits on and the open questions only" $?
 [ "$(find "$T/repos/proj" -newer "$T/repos/proj/notes/status/adhoc-x.md" | wc -l)" = "$before" ]; ok "--peek writes nothing in the project" $?
 HOME=$T REPOS_DIR=$T/repos "$HERE/sessions.sh" --peek 2>/dev/null; [ $? = 2 ]; ok "--peek without a name is a usage error" $?
+
+# The input box (screens as `capture-pane -p -e` gives them): typed text is read apart from the
+# transcript; the dim placeholder of an empty box is not text (the driver read unsent text as the owner's).
+eval "$(sed -n '/^pane_part() {/,/^}/p' "$HERE/sessions.sh")"
+R=$(printf '─%.0s' $(seq 40)); E=$'\033'
+screen() { printf '%s\n' "● the last reply" "" "$R" "$1" "${2:-}" "$R" "  ops · Opus" "  ⏵⏵ auto mode on"; }
+[ "$(screen "${E}[39m❯ ${E}[2mTry \"how does <filepath> work?\"" | pane_part input)" = "" ]; ok "an empty box's dim placeholder is no input" $?
+[ "$(screen "${E}[39m❯ w" | pane_part input)" = "w" ]; ok "a typed 'w' is read as the input" $?
+[ "$(screen "❯ line one" "  line two" | pane_part input | tr '\n' '|')" = "line one|line two|" ]; ok "a two-line input is read whole" $?
+[ "$(screen "❯ w" | pane_part transcript | grep -c 'w$')" = 0 ] && screen "❯ w" | pane_part transcript | grep -q 'the last reply'
+ok "the transcript stops above the input box" $?
+[ "$(printf 'plain\nscreen\n' | pane_part input)" = "" ] && [ "$(printf 'plain\nscreen\n' | pane_part transcript | wc -l)" = 2 ]
+ok "a screen without a box: no input, the whole screen as transcript" $?
+grep -q "C-e C-u" "$HERE/sessions.sh" && awk '/C-e C-u/{c=1} c && /pane_part input/{p=1} p && /-l .\/exit./{print 1; exit}' "$HERE/sessions.sh" | grep -q 1
+ok "--stop clears the input line and checks it before typing /exit" $?
 echo "$fail failed"; [ "$fail" = 0 ]
