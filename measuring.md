@@ -24,6 +24,9 @@ reaches every similar case, plain-language explaining) are in
 - **A run not yet made has an unknown duration.** Say "duration unknown"
   or time a small slice; never hand on a guessed "about an hour, 3 GB" as
   if it were read.
+- **A long fetch or run is sized from a sample across its whole range**,
+  not from its top. A replay fetch sized on the top 100 accounts took
+  10 h against 3-4 h estimated: lower-ranked accounts have more replays.
 - **A change to a computation that regenerates published output is shaped
   on a small sample**: a few completions, a subset of jobs run directly.
   Run the full regeneration once, when the approach is settled. Each full
@@ -77,6 +80,14 @@ reaches every similar case, plain-language explaining) are in
   inputs it read, and an empty input (0 entries, a missing file, a query
   that returned nothing) is a failure, not a pass: a check that read 0
   entries for days and passed let releases ship unchecked.
+- **A break test proves a case file catches the break.** Break the rule,
+  see the case fail, restore it:
+  - run it with `PYTHONDONTWRITEBYTECODE=1`. An edit of the same size in
+    the same second lets Python reuse the old `.pyc`, and the "broken"
+    rule still passes;
+  - each batch of case files gets one break that widens the rule (any
+    Choice item, not one) as well as one that switches it off. Switching
+    off alone misses a case that passes for the wrong reason.
 - **A fix reaches every similar case**: look for the same unweighted
   presence test, the same missing floor, the same unhandled edge.
 - **Keep a verification script that could be needed again.** Generalise

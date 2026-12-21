@@ -34,7 +34,9 @@ the session itself stops at <N+Y>% of the week and reports what is left.
 - PR(s): <one branch and one PR for every unit that ships in the same window, a commit per unit; a separate PR only for work that ships at a different time, and why>. The PR opens only when every unit that ships together is done and the owner has OK'd the whole of it running locally; until then the branch may be pushed for safety, with no PR (git.md, "One session, one branch").
 - Releases: <batched (the default: ships with the next release) / its own
   Release X.Y.Z commit last (a version run, a memory or resource change) /
-  no (docs, CI)>
+  no (docs, CI)>. A version run names the grep that shows which job reads
+  the changed functions (none: a plain release), and its key bump is a step
+  of the code unit, not only a line here.
 - Shared with other sessions: <files or branches another session also
   touches, and who goes first>
 
@@ -70,6 +72,10 @@ the unit needs is measured there, never copied from the backlog or the plan,
 and a before/after compares against a fresh run on main, not a stored
 baseline. `tools/brief-lint.py` flags a copied figure, a "to confirm" line
 and a unit without the step.
+A figure handed from another session names its counter (what was
+counted, over which picks), so the two counts are comparable. A case-file
+unit names the one or two rule lines and the one model file to read, never
+"read the item" or a case file in full.
 Probes print slugs, one line per pair or case; whole objects or per-state
 output only on a flag (every later call re-reads what a probe printed).
 1. **<unit>** (backlog `## <section>`, "<item's own wording>"). Still open?

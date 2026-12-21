@@ -22,6 +22,10 @@
   - Bad: "Investigate monitoring for this scenario".
   - Good: "Alert when the API returns more than 1% errors for 10
     minutes".
+  - An item with a latency bar names its page and the endpoint the bar is
+    read on. A page-speed fix starts from that page's own API calls on
+    its first view: a fix to an endpoint the page does not call at load
+    speeds nothing.
 - **Label every item** at the end of its title, so the owner can plan
   from the file: `owner` (needs the owner's judgement: a pick, a mock-up
   or page to review, a reading to judge, money, an account) or `solo` (a

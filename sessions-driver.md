@@ -398,6 +398,14 @@ What costs the plan's usage, measured on this workstation's transcripts
   findings before a new session's start (a warning: the session starts).
   A figure the driver measured on main for the brief carries
   `brief-lint: ok` and where it was measured.
+- **A brief names what its units read and count.** A version run names
+  the grep showing which job reads the changed functions (0.25.0 was
+  planned as one; no job read them, so it shipped as a plain release), and
+  the key bump is a step of the code unit. A figure handed between sessions
+  names its counter (262/281 against the study tables' 255/273 on the same
+  picks nearly stopped a session as "far from expected"). A case-file unit
+  names the one or two rule lines and one model file to read, never "read
+  the item": a session filled 155k of context in ten minutes on one.
 - **Questions before a brief**: what the owner can answer without
   reading code is settled with the driver before the brief; what needs
   looking into is the new session's unit 0, asked in its window in one
