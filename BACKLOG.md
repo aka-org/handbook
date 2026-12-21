@@ -72,6 +72,22 @@ removed; the rule it made is the record. How the labels are kept true:
   scanning run it; the handbook has no workflow. Done when a GitHub Actions
   job runs gitleaks on every push and pull request, or a scheduled check on
   the workstation (`operations.md`).
+- **`ghpr`'s help text names a checkout path** `solo` `defined` (lessons
+  review, 11 Dec, group G). `ghpr open`, `body`, `checks` and `token` take
+  a positional `repo` that is a checkout's directory, not an `OWNER/REPO`
+  name; the help says only `repo`.
+  Done when each subcommand's help names it a checkout path, with an
+  example, and `ghpr-tests.py` passes.
+- **A brief's `Repo:` line** `solo` `defined` (owner, 17 Dec). A session
+  whose work is in another repository starts in its notes project's main
+  checkout, so it loads that project's `CLAUDE.md`, memory index and
+  commit-check hook instead of the target's. Build it when a repository
+  other than the notes project gets its own `CLAUDE.md`, skills or rules:
+  the launcher reads `Repo: <name>` (default: the notes project), starts
+  the session in `~/repos/<name>` with `--add-dir` for the notes, names
+  the brief and status file by absolute path, and `roles.py` merges the
+  target's `.claude/roles/project.json` as a second fragment. Done when the
+  launcher and role tests cover it and the brief template has the line.
 
 ## Reviews
 
