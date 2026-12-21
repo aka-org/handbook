@@ -112,6 +112,10 @@ request's body or a failed check's log need are read with `gh` as before.
 - **A background shell for a single "done"**, a Monitor only for a stream
   of separate lines that each need a look (a log being tailed). Two waits
   on one event are two wakes at full context.
+- **A wait on a log line starts at the trigger's own time** (`--since`
+  the rollout's or the restart's timestamp), not a relative window such as
+  `--since=5m`: that matched the startup's own earlier line and let timings
+  run before the pod was ready.
 - **The stop guard** (`tools/pr-guard.py`) refuses an end of turn, once,
   while the `Waits on:` line names a job, a build, CI or `#<n>` that no
   running wait covers, or while the turn's last message promises to act on
@@ -231,16 +235,23 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
   so write the detail with the Write tool and run `state.sh event
   blocked-command --file <that file>`. If that is refused too, ask the owner
   in your window. A refused command is never sent again unchanged: the same
-  rule decides it the same way.
+  rule decides it the same way. The same match refuses a status note, an
+  event or a commit message that quotes the denied text (a flag, a
+  protected path): write such text with the Edit tool into the status
+  file, or into a file passed with `--file` (an event) or `-F` (a commit).
 - **Heavy jobs**: one at a time, through the slot:
   `state.sh slot run heavy -- <job>`, started as a background Bash command.
   It waits in the kernel while another session holds the slot, without a
   model turn, and runs the job when free; a session that dies frees it.
   `state.sh slot who` names the holder. The job is a checked-in script the
   project lists in its `slot_job` list (`.claude/roles/project.json`), run
-  without a prompt and only as it is on `origin/main` (`state.sh` refuses
-  a changed or uncommitted copy, which runs as `bash PATH`, with a prompt); never a script written for the occasion, which auto
-  mode judges fresh each time and has refused.
+  without a prompt and only as it is on `origin/main`. A new or changed
+  script in the session's own worktree (a measurement script's first run)
+  still runs in the slot, with a prompt: `state.sh slot run heavy -- bash
+  PATH` (or `-- python3 PATH`); `state.sh` refuses only the bare path,
+  which the rules would let through unreviewed. Never a script written for
+  the occasion outside the repository, which auto mode judges fresh each
+  time and has refused.
 - **Dependencies**: a unit that needs another session's pull request or
   release waits with `state.sh wait pr-merged '#<n>'` (or `release-out`)
   as a background Bash command, no model turn per check.
