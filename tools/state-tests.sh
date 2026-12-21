@@ -128,6 +128,9 @@ echo 'echo injected' >> "$R/job.sh"
 mkdir -p "$R/sub" && printf '#!/bin/sh\necho new\n' > "$R/sub/new.sh" && chmod +x "$R/sub/new.sh"
 (cd "$R" && S slot run heavy -- sub/new.sh >/dev/null 2>&1); rc=$?; [ $rc = 2 ]; check "an uncommitted repository job is refused (exit $rc)" $?
 (cd "$R" && S slot run heavy -- bash job.sh >/dev/null 2>&1); rc=$?; [ $rc = 0 ]; check "a changed copy run as bash PATH goes through (exit $rc)" $?
+out=$(cd "$R" && S slot run heavy -- bash sub/new.sh 2>&1); [ "$out" = new ]; check "a new worktree script run as bash PATH runs in the slot" $?
+err=$(cd "$R" && S slot run heavy -- sub/new.sh 2>&1 >/dev/null); grep -qF 'state.sh slot run heavy -- bash sub/new.sh' <<<"$err"; check "the refusal names the in-slot form for a new script" $?
+err=$(cd "$R" && S slot run heavy -- ./job.sh 2>&1 >/dev/null); grep -qF 'state.sh slot run heavy -- bash ./job.sh' <<<"$err"; check "the refusal names the in-slot form for a changed script" $?
 
 # claims
 cd "$T" && git init -q repo && cd repo || exit 1
