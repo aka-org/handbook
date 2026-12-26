@@ -24,6 +24,15 @@ reaches every similar case, plain-language explaining) are in
 - **A run not yet made has an unknown duration.** Say "duration unknown"
   or time a small slice; never hand on a guessed "about an hour, 3 GB" as
   if it were read.
+- **A quoted job duration names its longest step.** "24 minutes" is no
+  normal length when 16 of them were a one-time catch-up: read the steps'
+  times in the log before handing the figure on.
+- **A stated cause is checked against the log, or is called a guess.** The
+  code shows what could have happened; the log shows whether that function
+  ran. This holds for a brief as much as for a finding.
+- **A control uses the same input as the reading**: the same teams, dates
+  and source. A difference between two inputs is not an effect of the
+  change.
 - **A long fetch or run is sized from a sample across its whole range**,
   not from its top. A replay fetch sized on the top 100 accounts took
   10 h against 3-4 h estimated: lower-ranked accounts have more replays.
