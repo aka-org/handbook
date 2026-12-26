@@ -148,7 +148,10 @@ check("waits: a job named, another job's wait running: not covered",
 check("waits: the kind only ('the teams job, 141 min') and no wait: the generic command",
       "job NAME" in (uw("the teams job, 141 min", []) or ""))
 check("waits: the kind only and some wait running: covered", uw("CI on the branch", ["bash wait.sh pr 4"]) is None)
-for line in ("nothing (last wait: job x complete)", "nothing", "the owner (questions 1-3)", "restart; the merge of #31",
+check("waits: wait.sh's own --cron line, its Job started: covered by that wait",
+      uw("cronjob teams in pokechamps on prod-eu (wait.sh job --cron teams), since 16:27 EET; started as teams-29941320",
+         ["/bin/bash /h/tools/wait.sh job --cron teams"]) is None)
+for line in ("nothing (last wait: job x complete)", "my background command: the replay of four weeks, output in notes/x.log", "nothing", "the owner (questions 1-3)", "restart; the merge of #31",
              "handed to ops: #31", ""):
     check(f"waits: {line!r} needs no wait", uw(line, []) is None)
 check("waits_line: the text after the label", g.waits_line("x\nWaits on: job a-1\n") == "job a-1")

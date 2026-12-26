@@ -6,6 +6,7 @@
 #
 #   wait.sh [--as NAME] [-p PROJECT] [-i SECS] [-t HOURS] pr [-R OWNER/REPO] N [--until merged]
 #   wait.sh [--as NAME] [-p PROJECT] [-i SECS] [-t HOURS] job NAME [--context CTX] [-n NAMESPACE]
+#   wait.sh [--as NAME] [-p PROJECT] [-i SECS] [-t HOURS] job --cron CRONJOB [--context CTX] [-n NAMESPACE]
 #   wait.sh [--as NAME] [-p PROJECT] [-i SECS] [-t HOURS] build ID [--project GCP_PROJECT] [--region REGION]
 #
 # Options (-i and -t also after the kind): --as the session's name (default $STATE_SESSION, else the
@@ -26,6 +27,13 @@
 #          reads in a row failed, or the Job does not exist). --context and
 #          -n default to PROD_CONTEXT and PROD_NAMESPACE of the project's
 #          ops/project.env.
+#          With `--cron CRONJOB`, the first Job the CronJob creates after
+#          the call: one not there at the first read (a Job already running
+#          then is not waited on: name it), and not one made by hand
+#          (`kubectl create job --from`). Once it exists it is waited on as
+#          above. -t covers both the wait for the Job and the Job itself. A
+#          CronJob that is suspended, or five failed reads in a row, is an
+#          error (6).
 #   build  a Cloud Build build: SUCCESS 0; FAILURE, INTERNAL_ERROR, TIMEOUT,
 #          CANCELLED or EXPIRED 3; timeout 5; error 6. A build waiting on an
 #          approval is waited on (the approval is the owner's; the start
@@ -62,7 +70,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 kind=${1:-}; [ $# -gt 0 ] && shift
-target=; repo=; until_merged=; ctx=; ns=; gproject=; region=
+target=; cron=; repo=; until_merged=; ctx=; ns=; gproject=; region=
 case "$kind" in
   pr)
     while [ $# -gt 0 ]; do
@@ -77,13 +85,16 @@ case "$kind" in
     while [ $# -gt 0 ]; do
       case $1 in
         --context) ctx=$2; shift 2 ;; -n) ns=$2; shift 2 ;;
+        --cron) if [ "$kind" != job ] || [ -z "${2:-}" ]; then die "--cron takes a CronJob's name, after job"; fi
+                cron=$2; shift 2 ;;
         --project) gproject=$2; shift 2 ;; --region) region=$2; shift 2 ;;
         -i) every=$2; shift 2 ;; -t) hours=$2; shift 2 ;;
         -*) die "unknown option $1" ;;
         *) target=$1; shift ;;
       esac
     done
-    [ -n "$target" ] || die "$kind needs a name" ;;
+    [ -z "$cron" ] || [ -z "$target" ] || die "job takes a name or --cron CRONJOB, not both"
+    [ -n "$target$cron" ] || die "$kind needs a name" ;;
   *) usage 64 >&2 ;;
 esac
 case "$every$hours" in *[!0-9.]*|'') die "-i and -t take numbers" ;; esac
@@ -126,8 +137,10 @@ cmd="wait.sh ${global[*]+${global[*]} }$kind"
 case "$kind" in
   pr) what="${repo:+$repo}#$target"; cmd+="${repo:+ -R $repo} $target${until_merged:+ --until merged}"
       label="the merge of $what" ;;
-  job) ctx=${ctx:-$PROD_CONTEXT}; ns=${ns:-$PROD_NAMESPACE}; what="job $target"; cmd+=" $target"
-       label="job $target${ns:+ in $ns}${ctx:+ on $ctx}" ;;
+  job) ctx=${ctx:-$PROD_CONTEXT}; ns=${ns:-$PROD_NAMESPACE}
+       what="job $target"; [ -z "$cron" ] || what="cronjob $cron"
+       cmd+="${cron:+ --cron $cron}${target:+ $target}"
+       label="$what${ns:+ in $ns}${ctx:+ on $ctx}" ;;
   build) gproject=${gproject:-$BUILD_PROJECT}; region=${region:-$PROD_REGION}; what="build $target"; cmd+=" $target"
          label="build $target" ;;
 esac
@@ -158,10 +171,39 @@ if [ "$kind" = pr ]; then
   exit "$code"
 fi
 
-fails=0; said=
+kc=("${WAIT_KUBECTL:-kubectl}"); [ -z "$ctx" ] || kc+=(--context "$ctx"); [ -z "$ns" ] || kc+=(-n "$ns")
+# cron_jobs: the names of the CronJob's own Jobs, oldest first, one per line
+# (a Job made by hand carries the `instantiate` annotation and is left out).
+cron_jobs() {
+  local list
+  list=$("${kc[@]}" get jobs --sort-by=.metadata.creationTimestamp -o jsonpath='{range .items[*]}{.metadata.name} {.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name} {.metadata.annotations.cronjob\.kubernetes\.io/instantiate};{end}' 2>/dev/null) || return 1
+  tr ';' '\n' <<<"$list" | awk -v own="CronJob/$cron" '$2 == own && NF == 2 { print $1 }'
+}
+
+fails=0; said=; known=
 while :; do
-  if [ "$kind" = job ]; then
-    kc=("${WAIT_KUBECTL:-kubectl}"); [ -z "$ctx" ] || kc+=(--context "$ctx"); [ -z "$ns" ] || kc+=(-n "$ns")
+  if [ -n "$cron" ] && [ -z "$said" ]; then
+    # The first read: the CronJob exists and runs, and the Jobs it has already.
+    if out=$("${kc[@]}" get cronjob "$cron" -o jsonpath='{.spec.suspend}|{.spec.schedule}' 2>/dev/null) && known=$(cron_jobs); then
+      [ "${out%%|*}" != true ] || finish "$(stamp) $what error it is suspended" 6
+      fails=0; said=1; echo "$(stamp) $what watching: its next Job, schedule ${out#*|} (last: $(tail -n1 <<<"${known:-none}"))"
+    else
+      fails=$((fails + 1))
+    fi
+  elif [ -n "$cron" ] && [ -z "$target" ]; then
+    if out=$(cron_jobs); then
+      fails=0; target=$(grep -vxF -- "${known:-;}" <<<"$out" | sed '/^$/d;q')
+      if [ -n "$target" ]; then
+        # "as NAME", not "job NAME": the stop guard looks for a `wait.sh job
+        # NAME` process behind the latter, and this one runs with --cron.
+        set_waits "$label ($cmd), since $since; started as $target"
+        what="job $target"; said=; echo "$(stamp) $what started by cronjob $cron"; cron=
+        continue
+      fi
+    else
+      fails=$((fails + 1))
+    fi
+  elif [ "$kind" = job ]; then
     # shellcheck disable=SC2016
     if out=$("${kc[@]}" get job "$target" -o jsonpath='{range .status.conditions[*]}{.type}={.status} {end}|{.status.active}' 2>/dev/null); then
       fails=0
