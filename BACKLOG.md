@@ -78,11 +78,6 @@ removed; the rule it made is the record. How the labels are kept true:
   name; the help says only `repo`.
   Done when each subcommand's help names it a checkout path, with an
   example, and `ghpr-tests.py` passes.
-- **`wait.sh job --cron CRONJOB`** `solo` `defined` (lessons review,
-  21 Dec, group D; one case). `wait.sh job NAME` needs the Job to exist, so
-  a session cannot wait for a CronJob's next run before it starts (R-calc).
-  Done when `--cron` waits for the first Job the CronJob creates after the
-  call, then waits on it as `job` does, with its case in `wait-tests.sh`.
 - **A brief's `Repo:` line** `solo` `defined` (owner, 17 Dec). A session
   whose work is in another repository starts in its notes project's main
   checkout, so it loads that project's `CLAUDE.md`, memory index and

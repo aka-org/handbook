@@ -74,6 +74,45 @@ case_ "job: five failed reads (or no such job)" 6 "error" job nope <<'EOF'
 FAIL
 EOF
 
+# --cron: the reads are the CronJob (suspend|schedule), its Jobs as "NAME
+# OWNER [manual];" and then the Job found.
+fresh_status
+case_ "job --cron: the next Job of the CronJob is found and waited on" 0 "job c-3 complete" job --cron c <<'EOF'
+false|45 * * * *
+c-1 CronJob/c ;c-2 CronJob/c ;
+c-1 CronJob/c ;c-2 CronJob/c ;d-9 CronJob/d ;hand / ;c-hand CronJob/c manual;
+FAIL
+c-2 CronJob/c ;c-hand CronJob/c manual;c-3 CronJob/c ;c-4 CronJob/c ;
+|1
+Complete=True |
+EOF
+file_ "job --cron: the start line names the schedule and the last Job" <(echo "$out") "cronjob c watching: its next Job, schedule 45 * * * * (last: c-2)"
+file_ "job --cron: during, Waits on: names the CronJob, the command and the Job" "$tmp/during" "Waits on: cronjob c in ns-a on ctx-a (wait.sh --as s -p proj job --cron c), since"
+file_ "job --cron: during the Job, Waits on: says which it is" "$tmp/during" "; started as c-3"
+file_ "job --cron: the Job found is read, not the CronJob" "$tmp/args" "-n ns-a get job c-3"
+file_ "job --cron: at the end, Waits on: nothing" "$status" "Waits on: nothing (last wait: job c-3 complete)"
+
+fresh_status
+case_ "job --cron: no Job there yet, and the first one fails" 3 "job c-1 failed" job --cron c <<'EOF'
+false|45 * * * *
+;
+c-1 CronJob/c ;
+Failed=True |
+EOF
+
+fresh_status
+case_ "job --cron: a suspended CronJob is an error" 6 "cronjob c error it is suspended" job --cron c <<'EOF'
+true|45 * * * *
+c-1 CronJob/c ;
+EOF
+
+fresh_status
+case_ "job --cron: no such CronJob" 6 "cronjob nope error" job --cron nope <<'EOF'
+FAIL
+EOF
+case_ "a bad call: a job's name and --cron" 64 "not both" job c-1 --cron c <<'EOF'
+EOF
+
 fresh_status
 case_ "build: pending approval, working, then success" 0 "build b1 success" build b1 <<'EOF'
 PENDING\tPENDING

@@ -200,7 +200,7 @@ the push tool) is read by our scripts and is not a Claude Code layer.
 | `tools/claude-settings.sh`, `automode.py`, `config.sh` | apply the shared settings; fill auto mode's text; read `config.env` |
 | `tools/ghpr` | push a branch (with a lease) and open its pull request as a GitHub App, set a pull request's body (never merges, never pushes `main`); `ghpr-tests.py` |
 | `tools/pr-watch.sh` | wait on a pull request with no turn spent; one line and exit when it merges, closes, conflicts, or a check turns red or all green; 8-hour cap |
-| `tools/wait.sh` | the one way to wait: `pr N [--until merged]`, `job NAME`, `build ID` as a background command; writes the status file's `Waits on:` line, exits on what needs action (`wait-tests.sh`) |
+| `tools/wait.sh` | the one way to wait: `pr N [--until merged]`, `job NAME`, `job --cron CRONJOB` (its next Job), `build ID` as a background command; writes the status file's `Waits on:` line, exits on what needs action (`wait-tests.sh`) |
 | `tools/worktrees.sh` | a repository's worktrees: dirty, unshipped, PR, which session names them; `--apply` removes the finished ones |
 | `tools/render-review.sh`, `store-server.sh` | render a review for reading; serve the store |
 | `tools/workstation-check.sh` | verify the files and tools the setup needs (`workstation.md` lists each, with its owner, mode and how to recreate it; `claude-login:N` fails when the Claude sign-in ends within N days) |
