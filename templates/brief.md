@@ -21,7 +21,8 @@ the driver only when you wait on the owner, stop, or finish ("Done when");
 a unit's end goes in the status file; `tools/state.sh event` for a merge, a release, your stop (`stop`) or your "Done when" met (`done`, the last step), a
 blocked command (the detail in a file: `event blocked-command --file F`; auto
 mode's refusals log themselves) or a clash; `state.sh claim` at the start
-of a unit; heavy jobs through `state.sh slot run heavy --`. Ask the owner in
+of a unit, naming files, never a folder (a folder clashes with another session's
+one-function edit); heavy jobs through `state.sh slot run heavy --`. Ask the owner in
 your window. <Units that wait on another session: `state.sh wait <kind> <detail>`.>
 
 **Budget:** about <N>% of the week, sized from the ledger's rows of the
@@ -49,7 +50,8 @@ matched to an existing one, and the user told what was set. A step the role
 rules reserve to the owner (an infrastructure apply, a build approval) is
 written as the owner's: "after the release, the owner runs the apply". An
 external sample the work needs (a real paste, a real export) is named by its
-path, or asked of the owner here; never assumed to exist.
+path, or asked of the owner here; never assumed to exist. A unit that reads
+the local store lists the store's refresh here when it needs newer data.
 - <step> -- <when in the work>
 
 ## Settled decisions this touches
@@ -75,7 +77,9 @@ and a unit without the step.
 A figure handed from another session names its counter (what was
 counted, over which picks), so the two counts are comparable. A case-file
 unit names the one or two rule lines and the one model file to read, never
-"read the item" or a case file in full.
+"read the item" or a case file in full. Before a rule is offered as a case
+file, it is searched for in the project's list of offline checks: a test may
+already run it.
 Probes print slugs, one line per pair or case; whole objects or per-state
 output only on a flag (every later call re-reads what a probe printed).
 1. **<unit>** (backlog `## <section>`, "<item's own wording>"). Still open?

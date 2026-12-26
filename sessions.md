@@ -91,15 +91,17 @@ one) all carry the same name.
 
 One way to wait on a pull request, a job or a build:
 `~/repos/handbook/tools/wait.sh pr [-R <owner>/<repo>] <n> [--until merged] |
-job <name> | build <id>`, as a background Bash command. It reads every 60 s,
-costs no turn until it exits, and exits only on what needs action: a job
+job <name> | job --cron <cronjob> | build <id>`, as a background Bash
+command. It reads every 60 s, costs no turn until it exits, and exits only on what needs action: a job
 Complete or Failed, a build's end (an approval pending is waited through),
 a pull request's merge, close, conflict, red check or green. It writes the
 status file's `Waits on:` line itself when it starts, and sets it to
 `nothing (last wait: <its line>)` when it ends, so the session does not
 write either. `--until merged` is for a pull request already waiting on the
 owner's merge: green is written to the status file only, and the wait wakes
-the session on red, merge or close.
+the session on red, merge or close. `job --cron` is for a scheduled job that
+has not started: it waits for the first Job the CronJob creates after the
+call, then for that Job's end.
 
 One way to read a pull request's status now, without waiting:
 `~/repos/handbook/tools/pr-watch.sh --once <n> [-R <owner>/<repo>]`, one
@@ -120,6 +122,12 @@ request's body or a failed check's log need are read with `gh` as before.
   while the `Waits on:` line names a job, a build, CI or `#<n>` that no
   running wait covers, or while the turn's last message promises to act on
   something's end ("I'll record whether it completes") and no wait runs.
+- **Waiting on your own background command** (a local replay, a script), the
+  line reads `Waits on: my background command: <what it computes>, output in
+  <file>`. The guard takes the words job, build, CI, checks, deploy, rollout
+  and `#<n>` for something `wait.sh` waits on, so leave them out of the line,
+  and out of the last message's "I'll ... when it finishes": the command
+  wakes the session by itself.
 
 ## The merge watch
 
@@ -292,8 +300,9 @@ state lives in `<STATE_DIR>/<project>/coord/` and is written through
 - **The cost ledger**: at its end, with its lessons, a session adds one
   row per unit of its brief to the project's `notes/cost_ledger.md`: date,
   session, unit, backlog item(s), what was done in a line, kind, weighted
-  tokens, week %. `tools/usage.sh --tokens --units --project <main
-  checkout> <name>` prints the session's parts (a part ends at each commit
+  tokens, week %. A standing session (`ops`) also names the pull request in
+  the row, since its unit numbers repeat from brief to brief.
+  `tools/usage.sh --tokens --units --project <main checkout> <name>` prints the session's parts (a part ends at each commit
   and each status note, summed across fresh restarts and sub-agents) with
   their weighted tokens and week %; a unit's row adds up its parts. The
   week % is a fit (`usage.sh --tokens --fit`, about +-6%), not a reading.
